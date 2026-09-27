@@ -20,6 +20,7 @@ for f in srb2.srb sonic.plr tails.plr knux.plr auto.wpn bomb.wpn home.wpn rail.w
 	[ -f "$DATA/$f" ] && ln -sf "$DATA/$f" "$GAME/$f"
 done
 cp build/EBOOT.PBP "$GAME/EBOOT.PBP"
+cp "$DATA/config.cfg" "$GAME/config.cfg"   # fresh copy: the game rewrites it on exit
 
 if [ "${1:-}" = log ]; then
 	secs="${2:-30}"
