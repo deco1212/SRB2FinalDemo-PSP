@@ -2029,7 +2029,7 @@ void G_LoadGameData(void)
 	veryhardcleared = 0;
 	timesbeaten = 0;
 
-#if defined(LINUX) || defined(__MACH__)
+#if defined(LINUX) || defined(__MACH__) || defined(PSP)
 	length = FIL_ReadFile(va("%s/%s", srb2home, gamedatafilename), &savebuffer);
 #else
 	length = FIL_ReadFile(va("%s\\%s", srb2home, gamedatafilename), &savebuffer);

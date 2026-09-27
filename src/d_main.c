@@ -797,7 +797,7 @@ static void IdentifyVersion(void)
 	srb2wad2 = alloca(strlen(srb2waddir)+1+8+1);
 	if(!srb2wad1 && !srb2wad2)
 		I_Error("No more free memory to look in %s", srb2waddir);
-#if defined(LINUX) || defined(__MACH__)
+#if defined(LINUX) || defined(__MACH__) || defined(PSP)
 	if(srb2wad1)
 		sprintf(srb2wad1, "%s/%s", srb2waddir, text[SRB2WAD_NUM]);
 	if(srb2wad2)
@@ -825,7 +825,7 @@ static void IdentifyVersion(void)
 		if(s[0] == '/' || s[0] == '\\' || s[1] == ':')
 			sprintf(pathiwad, "%s", s);
 		else
-#if defined (LINUX) || defined(__MACH__)
+#if defined (LINUX) || defined(__MACH__) || defined(PSP)
 			sprintf(pathiwad, "%s/%s", srb2waddir, s);
 #else
 			sprintf(pathiwad, "%s\\%s", srb2waddir, s);

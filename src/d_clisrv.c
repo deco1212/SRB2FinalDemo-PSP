@@ -427,7 +427,7 @@ static void SV_SavedGame(void)
 	if(!cv_dumpconsistency.value)
 		return;
 	
-#if defined(LINUX) || defined(__MACH__)
+#if defined(LINUX) || defined(__MACH__) || defined(PSP)
 	sprintf(tmpsave, "%s/"TMPSAVENAME, srb2home);
 #else
 	sprintf(tmpsave, "%s\\"TMPSAVENAME, srb2home);
@@ -467,7 +467,7 @@ static void CL_LoadReceivedSavegame(void)
 	int length;
 	char tmpsave[256];
 
-#if defined(LINUX) || defined(__MACH__)
+#if defined(LINUX) || defined(__MACH__) || defined(PSP)
 	sprintf(tmpsave, "%s/"TMPSAVENAME, srb2home);
 #else
 	sprintf(tmpsave, "%s\\"TMPSAVENAME, srb2home);
@@ -629,7 +629,7 @@ static void CL_ConnectToServer(void)
 #ifdef JOININGAME
 	char tmpsave[256];
 
-#if defined(LINUX) || defined(__MACH__)
+#if defined(LINUX) || defined(__MACH__) || defined(PSP)
 	sprintf(tmpsave, "%s/"TMPSAVENAME, srb2home);
 #else
 	sprintf(tmpsave, "%s\\"TMPSAVENAME, srb2home);
