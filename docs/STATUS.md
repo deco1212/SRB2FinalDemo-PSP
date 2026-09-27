@@ -5,6 +5,17 @@ Rules are in `CLAUDE.md`. History is in `git log`. Update this file at the end o
 
 Last updated: 2026-09-27.
 
+## Session 2026-09-27 (Claude Code) in one list
+Each item is its own commit; `git log` has the reasons and measurements.
+- Game data replaced with the official 1.09 files (three were 1.09.4, one missing).
+- File paths use `/` on PSP; build finds the toolchain; `build.sh`, `run.sh`, profiler.
+- Removed the startup hack in `d_clisrv.c` (wiped player 1, forced Grey, skipped the menu).
+- Input rewritten as `src/psp/i_pspinput.c`; music decoder link fixed; music from memory.
+- Screen output through the GPU (`src/psp/i_pspvideo.c`), 320x200 scaled; no vblank wait.
+- Merged the owner's commit ab7d2bf: kept `hardware/r_psp/`, dropped the pasted stubs
+  (the merge commit lists why).
+- Removed tracked `objs/` and Windows DLLs. `bin/Release/EBOOT.PBP` is a current build.
+
 ## Works (checked in PPSSPP unless marked)
 - Builds with the current toolchain: `./build.sh`.
 - Boots with the official 1.09 data (all 12 checksums match), reaches the title
@@ -53,7 +64,7 @@ How to measure: `./build.sh profile`, then `./run.sh log 40` (title). For a leve
    - OGG decoding runs on the CPU every frame (libvorbis, floating point). Tremor
      (integer decoder) is usually much cheaper on this CPU, but it needs an SDL_mixer
      built for Tremor; the toolchain's SDL_mixer is built for libvorbisfile.
-     Quick test: set `digmusic "Off"` (or turn the music volume to 0) and compare fps.
+     Quick test: Options > Sound > Digital Music off, compare fps.
    - The software 3D view is now the main cost (42 of ~58 ms per frame in MAP01).
      Split it further with the profiler (walls, floors/planes, sprites) before
      choosing: faster column/span drawers, or the GPU 3D renderer (step 3).
@@ -61,6 +72,10 @@ How to measure: `./build.sh profile`, then `./run.sh log 40` (title). For a leve
    persistent texture storage (it uses per-frame `sceGuGetMemory`), the camera
    transform in `SetTransform`, and building the `hw_*.c` renderer files for PSP.
 4. WLAN multiplayer and addon support: not started.
+5. Above 35 fps: 1.09 runs its game logic at 35 tics per second (`TICRATE`) and only
+   draws when a tic has passed, so 35 fps is the ceiling. 60 fps needs frame
+   interpolation (drawing between tics), which later SRB2 versions added. Only worth
+   it once the 3D view is fast enough to draw 60 frames.
 
 ## Tried and ruled out
 - `PSP_LARGE_MEMORY_SUPPORT()`: not a PSP SDK macro; did nothing. Extra RAM comes
