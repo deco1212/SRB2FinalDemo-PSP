@@ -170,7 +170,11 @@ static       SDL_Surface *bufSurface = NULL;
 static       SDL_Surface *icoSurface = NULL;
 static       SDL_Color    localPalette[256];
 static       SDL_Rect   **modeList = NULL;
+#ifdef PSP
+static       Uint8        BitsPerPixel = 16; // the PSP's SDL driver scrambles 8-bit surfaces
+#else
 static       Uint8        BitsPerPixel = 8;
+#endif
 static       Uint16       realwidth = BASEVIDWIDTH;
 static       Uint16       realheight = BASEVIDHEIGHT;
 #ifdef _WIN32_WCE

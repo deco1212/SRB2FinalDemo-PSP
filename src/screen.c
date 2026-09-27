@@ -63,9 +63,19 @@ static CV_PossibleValue_t scr_depth_cons_t[] = {{8, "8 bits"}, {16, "16 bits"}, 
 	{32, "32 bits"}, {0, NULL}};
 
 //added:03-02-98: default screen mode, as loaded/saved in config
-consvar_t cv_scr_width = {"scr_width", "320", CV_SAVE, CV_Unsigned, NULL, 0, NULL, NULL, 0, 0, NULL};
-consvar_t cv_scr_height = {"scr_height", "200", CV_SAVE, CV_Unsigned, NULL, 0, NULL, NULL, 0, 0, NULL};
-consvar_t cv_scr_depth = {"scr_depth", "8 bits", CV_SAVE, scr_depth_cons_t, NULL, 0, NULL, NULL, 0, 0, NULL};
+#ifdef PSP
+// The PSP's only display mode is 480x272; its SDL driver scrambles 8-bit output
+#define DEFAULT_SCR_WIDTH "480"
+#define DEFAULT_SCR_HEIGHT "272"
+#define DEFAULT_SCR_DEPTH "16 bits"
+#else
+#define DEFAULT_SCR_WIDTH "320"
+#define DEFAULT_SCR_HEIGHT "200"
+#define DEFAULT_SCR_DEPTH "8 bits"
+#endif
+consvar_t cv_scr_width = {"scr_width", DEFAULT_SCR_WIDTH, CV_SAVE, CV_Unsigned, NULL, 0, NULL, NULL, 0, 0, NULL};
+consvar_t cv_scr_height = {"scr_height", DEFAULT_SCR_HEIGHT, CV_SAVE, CV_Unsigned, NULL, 0, NULL, NULL, 0, 0, NULL};
+consvar_t cv_scr_depth = {"scr_depth", DEFAULT_SCR_DEPTH, CV_SAVE, scr_depth_cons_t, NULL, 0, NULL, NULL, 0, 0, NULL};
 consvar_t cv_fullscreen = {"fullscreen", "Yes", CV_SAVE|CV_CALL, CV_YesNo, SCR_ChangeFullscreen, 0, NULL, NULL, 0, 0, NULL};
 
 // =========================================================================
