@@ -70,12 +70,18 @@ void I_PSPVideoInit(void)
 	sceGuTexFilter(GU_LINEAR, GU_LINEAR);
 	sceGuTexFunc(GU_TFX_REPLACE, GU_TCC_RGB);
 
-	// Black letterbox bars either side of the 320x200 image.
+	// Black letterbox bars either side of the 320x200 image (cleared per frame).
 	sceGuClearColor(0);
-	sceGuClear(GU_COLOR_BUFFER_BIT);
 
 	sceGuFinish();
 	sceGuSync(GU_SYNC_FINISH, GU_SYNC_WHAT_DONE);
+
+	// The swap takes effect at the next vblank by itself, so the game never
+	// has to block waiting for one (see I_PSPVideoFinishUpdate). The buffer
+	// just swapped out is drawn into again only at the end of the next frame,
+	// at least 1/35 s later (the game's tic rate caps the frame rate), which is
+	// after that vblank: no tearing.
+	guSwapBuffersBehaviour(PSP_DISPLAY_SETBUF_NEXTVSYNC);
 
 	sceDisplayWaitVblankStart();
 	sceGuDisplay(GU_TRUE);
@@ -122,6 +128,13 @@ void I_PSPVideoFinishUpdate(const byte *frame, int width, int height, int rowbyt
 	sceGuClutLoad(sizeof(clut) / 8 / sizeof(clut[0]), clut); // 256 colours, in blocks of 8
 	sceGuTexMode(GU_PSM_T8, 0, 0, 0);
 	sceGuTexImage(0, texWidth, texHeight, rowbytes, frame);
+	// The frame is new data at the same address every time: drop whatever
+	// the GE's texture cache still holds from the previous frame.
+	sceGuTexFlush();
+
+	// Two buffers alternate on screen, so the letterbox bars must be cleared
+	// in each one; clearing every frame is the simple way to cover both.
+	sceGuClear(GU_COLOR_BUFFER_BIT);
 
 	for (x = 0; x < width; x += STRIP_WIDTH)
 	{

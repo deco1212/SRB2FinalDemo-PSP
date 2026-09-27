@@ -153,7 +153,13 @@ boolean highcolor = false;
 
 // synchronize page flipping with screen refresh
 // unused and for compatibilityy reason
+#ifdef PSP
+// Off: the PSP swaps on vblank without blocking (psp/i_pspvideo.c); waiting
+// cost up to 16.7 ms a frame (MAP01 in PPSSPP: 14 fps with, 17 fps without)
+consvar_t cv_vidwait = {"vid_wait", "Off", CV_SAVE, CV_OnOff, NULL, 0, NULL, NULL, 0, 0, NULL};
+#else
 consvar_t cv_vidwait = {"vid_wait", "On", CV_SAVE, CV_OnOff, NULL, 0, NULL, NULL, 0, 0, NULL};
+#endif
 static consvar_t cv_stretch = {"stretch", "On", CV_SAVE|CV_NOSHOWHELP, CV_OnOff, NULL, 0, NULL, NULL, 0, 0, NULL};
 
 byte graphics_started = 0; // Is used in console.c and screen.c
