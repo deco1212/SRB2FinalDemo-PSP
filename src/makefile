@@ -160,6 +160,11 @@ else
 		# -fregmove -fschedule-insns -fschedule-insns2 -fmove-all-movables \
 		# -fcaller-saves -finline-functions -mieee-fp -mfp-ret-in-387 -m80387 -mhard-float -finline
 	LIBS := $(LIBS)
+ifdef PSP
+	# The flags above are for 2005 x86 PCs; PSPOPT picks the PSP's optimisation
+	PSPOPT ?= -Os -ffloat-store
+	CFLAGS := $(filter-out -Os -ffloat-store,$(CFLAGS)) $(PSPOPT)
+endif
 endif
 
 ifdef PROFILEMODE
