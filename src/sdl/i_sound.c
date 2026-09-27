@@ -165,6 +165,9 @@ static SDL_mutex *Snd_Mutex = NULL;
 static SDL_AudioSpec audio;
 
 static SDL_bool musicStarted = SDL_FALSE;
+#ifdef PSP
+static void *musicdata = NULL; // lump of the digital song playing from memory
+#endif
 #ifdef HAVE_MIXER
 static SDL_mutex *Msc_Mutex = NULL;
 /* FIXME: Make this file instance-specific */
@@ -1272,6 +1275,14 @@ boolean I_StartDigSong (const char* musicname, int looping)
 	else
 		lumplength = W_LumpLength(lumpnum);
 
+#ifdef PSP
+	// Play straight from memory: writing each song to the memory stick first
+	// stalls the game for as long as the write takes. The lump stays cached
+	// until I_StopDigSong, because SDL_mixer reads it while playing.
+	(void)tempname; (void)midfile;
+	musicdata = W_CacheLumpNum(lumpnum, PU_STATIC);
+	music[1] = Mix_LoadMUSType_RW(SDL_RWFromConstMem(musicdata, lumplength), MUS_NONE, SDL_TRUE);
+#else
 	tempname = va("%s"MIDI_TMPFILE,srb2home);
 	midfile = fopen(tempname, "wb");
 	if(!midfile)
@@ -1288,6 +1299,7 @@ boolean I_StartDigSong (const char* musicname, int looping)
 	Z_Free(data);
 
 	music[1] = Mix_LoadMUS(tempname);
+#endif
 
 	if(!music[1])
 	{
@@ -1321,7 +1333,11 @@ boolean I_StartDigSong (const char* musicname, int looping)
 
 			Mix_HookMusicFinished(I_FinishMusic);
 
+#ifdef PSP
+			data = musicdata; // already cached, and must not be freed here
+#else
 			data = W_CacheLumpName ( filename, PU_CACHE );
+#endif
 
 			dataum = (byte *)data;
 
@@ -1393,7 +1409,9 @@ boolean I_StartDigSong (const char* musicname, int looping)
 					dataum--;}
 			}
 
+#ifndef PSP
 			Z_Free(data);
+#endif
 
 			if(loopstart > 0)
 			{
@@ -1433,6 +1451,13 @@ void I_StopDigSong(void)
 		Mix_FreeMusic(music[1]);
 		music[1] = NULL;
 	}
+#ifdef PSP
+	if(musicdata)
+	{
+		Z_Free(musicdata);
+		musicdata = NULL;
+	}
+#endif
 #endif
 }
 
