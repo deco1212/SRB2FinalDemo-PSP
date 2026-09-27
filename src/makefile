@@ -122,7 +122,7 @@ PSPINC=-I$(PSPDEV)/psp/include -I$(PSPDEV)/psp/include/SDL -I$(PSPDEV)/psp/sdk/i
 M5=-march=allegrex -std=gnu89 $(PSPINC) -D__PSP__ -DPSP
 M4=-march=allegrex -std=gnu89 $(PSPINC) -D__PSP__ -DPSP
 
-   LIBS += -L$(PSPDEV)/psp/lib -L$(PSPDEV)/psp/sdk/lib -lpspgu -lpspaudio -lpspctrl -lpspge -lpspdisplay -lpsphprm -lpspirkeyb -lvorbisfile -lvorbis -logg -lpsppower
+   LIBS += -L$(PSPDEV)/psp/lib -L$(PSPDEV)/psp/sdk/lib -lpspgum -lpspgu -lpspaudio -lpspctrl -lpspge -lpspdisplay -lpsphprm -lpspirkeyb -lvorbisfile -lvorbis -logg -lpsppower
 else
     M5=-march=pentium
     M4=-march=i486
@@ -470,6 +470,9 @@ $(OBJDIR)/i_stub.o: psp/i_stub.c
 
 $(OBJDIR)/i_pspinput.o: psp/i_pspinput.c psp/i_pspinput.h
 	$(CC) $(CFLAGS) -c psp/i_pspinput.c -o $(OBJDIR)/i_pspinput.o
+
+$(OBJDIR)/r_psp.o: hardware/r_psp/r_psp.c hardware/r_psp/r_psp.h
+	$(CC) $(CFLAGS) $(WFLAGS) -DHWRENDER -c hardware/r_psp/r_psp.c -o $(OBJDIR)/r_psp.o
 
 $(OBJDIR)/SRB2.res: win32/Srb2win.rc win32/afxres.h win32/resource.h
 	$(WINDRES) -i $< -O rc $(WINDRESFLAGS) --include-dir=win32 -o $@ -O coff
