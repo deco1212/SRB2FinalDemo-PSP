@@ -122,7 +122,7 @@ PSPINC=-I$(PSPDEV)/psp/include -I$(PSPDEV)/psp/include/SDL -I$(PSPDEV)/psp/sdk/i
 M5=-march=allegrex -std=gnu89 $(PSPINC) -D__PSP__ -DPSP
 M4=-march=allegrex -std=gnu89 $(PSPINC) -D__PSP__ -DPSP
 
-   LIBS += -L$(PSPDEV)/psp/lib -L$(PSPDEV)/psp/sdk/lib -lpspgu -lpspaudio -lpspctrl -lpspge -lpspdisplay -lpsphprm -lpspirkeyb -lvorbisidec -logg -lpsppower
+   LIBS += -L$(PSPDEV)/psp/lib -L$(PSPDEV)/psp/sdk/lib -lpspgu -lpspaudio -lpspctrl -lpspge -lpspdisplay -lpsphprm -lpspirkeyb -lvorbisfile -lvorbis -logg -lpsppower
 else
     M5=-march=pentium
     M4=-march=i486
