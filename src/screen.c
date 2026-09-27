@@ -64,10 +64,13 @@ static CV_PossibleValue_t scr_depth_cons_t[] = {{8, "8 bits"}, {16, "16 bits"}, 
 
 //added:03-02-98: default screen mode, as loaded/saved in config
 #ifdef PSP
-// The PSP's only display mode is 480x272; its SDL driver scrambles 8-bit output
-#define DEFAULT_SCR_WIDTH "480"
-#define DEFAULT_SCR_HEIGHT "272"
-#define DEFAULT_SCR_DEPTH "16 bits"
+// The engine renders in software at its native 320x200 8-bit resolution;
+// the PSP GE (see psp/i_pspvideo.c) scales that up to the 480x272 screen
+// for free, so there's no need to render at the display's own size or
+// convert to 16-bit on the CPU any more.
+#define DEFAULT_SCR_WIDTH "320"
+#define DEFAULT_SCR_HEIGHT "200"
+#define DEFAULT_SCR_DEPTH "8 bits"
 #else
 #define DEFAULT_SCR_WIDTH "320"
 #define DEFAULT_SCR_HEIGHT "200"

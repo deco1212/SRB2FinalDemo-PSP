@@ -1,0 +1,169 @@
+// psp/i_pspvideo.c
+// Direct sceGu (PSP GE) video output; see i_pspvideo.h for why.
+//
+// The engine keeps software-rendering into an 8-bit paletted buffer at its
+// native 320x200 resolution. Each frame we just hand that buffer to the GE
+// as a GU_PSM_T8 texture (indexed, one byte per pixel) with a 256-colour
+// CLUT, and let the GPU scale it up to the PSP's fixed 480x272 screen. This
+// replaces SDL asking for a 480x272 16-bit surface and converting every
+// pixel from 8-bit to 16-bit on the CPU.
+#include <string.h>
+
+#include <pspgu.h>
+#include <pspdisplay.h>
+#include <pspkernel.h>
+
+#include "i_pspvideo.h"
+
+// The PSP's only display resolution.
+#define SCR_WIDTH  480
+#define SCR_HEIGHT 272
+
+// VRAM buffer stride, in pixels, for the 16-bit draw/display buffers.
+// Must be a power of two and at least SCR_WIDTH.
+#define BUF_WIDTH 512
+
+// Draw the frame in vertical strips this many texels wide instead of one
+// big sprite. This is the usual PSP GE trick for texturing: it keeps each
+// blit within a small run of the texture cache instead of thrashing it
+// across the whole row, and is noticeably faster than a single huge sprite.
+#define STRIP_WIDTH 64
+
+// One display list, rebuilt every frame.
+static unsigned int __attribute__((aligned(16))) displayList[4096];
+
+// The current 256-colour palette, as a GU_PSM_8888 CLUT. RGBA_t's byte
+// order (red,green,blue,alpha) already matches GU_PSM_8888's in-memory byte
+// order, so I_PSPVideoSetPalette is a straight copy into this.
+static unsigned int __attribute__((aligned(16))) clut[256];
+
+// GU_TEXTURE_16BIT + GU_VERTEX_16BIT vertex: 2 texture coords, then the xyz
+// position (GU_TRANSFORM_2D ignores z, but the vertex format always
+// reserves the slot).
+struct spriteVertex
+{
+	short u, v;
+	short x, y, z;
+};
+
+void I_PSPVideoInit(void)
+{
+	void *drawBuffer = guGetStaticVramBuffer(BUF_WIDTH, SCR_HEIGHT, GU_PSM_5650);
+	void *dispBuffer = guGetStaticVramBuffer(BUF_WIDTH, SCR_HEIGHT, GU_PSM_5650);
+
+	sceGuInit();
+
+	sceGuStart(GU_DIRECT, displayList);
+
+	sceGuDrawBuffer(GU_PSM_5650, drawBuffer, BUF_WIDTH);
+	sceGuDispBuffer(SCR_WIDTH, SCR_HEIGHT, dispBuffer, BUF_WIDTH);
+
+	sceGuOffset(2048 - (SCR_WIDTH / 2), 2048 - (SCR_HEIGHT / 2));
+	sceGuViewport(2048, 2048, SCR_WIDTH, SCR_HEIGHT);
+	sceGuScissor(0, 0, SCR_WIDTH, SCR_HEIGHT);
+	sceGuEnable(GU_SCISSOR_TEST);
+
+	// No 3D at all: just textured sprites, no depth test or culling.
+	sceGuDisable(GU_DEPTH_TEST);
+	sceGuFrontFace(GU_CW);
+	sceGuEnable(GU_TEXTURE_2D);
+	sceGuTexFilter(GU_LINEAR, GU_LINEAR);
+	sceGuTexFunc(GU_TFX_REPLACE, GU_TCC_RGB);
+
+	// Black letterbox bars either side of the 320x200 image.
+	sceGuClearColor(0);
+	sceGuClear(GU_COLOR_BUFFER_BIT);
+
+	sceGuFinish();
+	sceGuSync(GU_SYNC_FINISH, GU_SYNC_WHAT_DONE);
+
+	sceDisplayWaitVblankStart();
+	sceGuDisplay(GU_TRUE);
+}
+
+void I_PSPVideoSetPalette(const RGBA_t *palette)
+{
+	memcpy(clut, palette, sizeof(clut));
+}
+
+// Texture width/height registers only accept powers of two (the actual
+// image can be smaller within that; sceGuTexImage's tbw argument is what
+// carries the real row stride).
+static int NextPow2(int v)
+{
+	int p = 1;
+	while (p < v)
+		p <<= 1;
+	return p;
+}
+
+void I_PSPVideoFinishUpdate(const byte *frame, int width, int height, int rowbytes, boolean vidwait)
+{
+	int texWidth = NextPow2(width);
+	int texHeight = NextPow2(height);
+
+	// Scale to fill the screen's height, keep the frame's aspect ratio, and
+	// centre the result horizontally (black bars left/right for a 320x200
+	// frame on the 480x272 screen).
+	int dstHeight = SCR_HEIGHT;
+	int dstWidth = dstHeight * width / height;
+	int dstX = (SCR_WIDTH - dstWidth) / 2;
+	int dstY = 0;
+	int x;
+
+	// The GE reads the frame and CLUT straight out of main RAM, so make
+	// sure both are actually written out of the CPU's data cache first.
+	sceKernelDcacheWritebackRange((void *)frame, rowbytes * height);
+	sceKernelDcacheWritebackRange(clut, sizeof(clut));
+
+	sceGuStart(GU_DIRECT, displayList);
+
+	sceGuClutMode(GU_PSM_8888, 0, 0xff, 0);
+	sceGuClutLoad(sizeof(clut) / 8 / sizeof(clut[0]), clut); // 256 colours, in blocks of 8
+	sceGuTexMode(GU_PSM_T8, 0, 0, 0);
+	sceGuTexImage(0, texWidth, texHeight, rowbytes, frame);
+
+	for (x = 0; x < width; x += STRIP_WIDTH)
+	{
+		int stripWidth = width - x;
+		int sx0, sx1;
+		struct spriteVertex *vertices;
+
+		if (stripWidth > STRIP_WIDTH)
+			stripWidth = STRIP_WIDTH;
+
+		// Destination x for the start/end of this strip, scaled from the
+		// source x so consecutive strips butt up against each other with
+		// no seams or overlap.
+		sx0 = dstX + (x * dstWidth) / width;
+		sx1 = dstX + ((x + stripWidth) * dstWidth) / width;
+
+		vertices = (struct spriteVertex *)sceGuGetMemory(2 * sizeof(struct spriteVertex));
+		vertices[0].u = (short)x;
+		vertices[0].v = 0;
+		vertices[0].x = (short)sx0;
+		vertices[0].y = (short)dstY;
+		vertices[0].z = 0;
+		vertices[1].u = (short)(x + stripWidth);
+		vertices[1].v = (short)height;
+		vertices[1].x = (short)sx1;
+		vertices[1].y = (short)(dstY + dstHeight);
+		vertices[1].z = 0;
+
+		sceGuDrawArray(GU_SPRITES, GU_TEXTURE_16BIT | GU_VERTEX_16BIT | GU_TRANSFORM_2D,
+			2, 0, vertices);
+	}
+
+	sceGuFinish();
+	sceGuSync(GU_SYNC_FINISH, GU_SYNC_WHAT_DONE);
+
+	if (vidwait)
+		sceDisplayWaitVblankStart();
+
+	sceGuSwapBuffers();
+}
+
+void I_PSPVideoShutdown(void)
+{
+	sceGuTerm();
+}
