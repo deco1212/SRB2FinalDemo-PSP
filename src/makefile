@@ -224,7 +224,8 @@ OBJS := $(i_main_o) \
 		$(OBJDIR)/md5.o      \
 		$(OBJDIR)/w_wad.o    \
 		$(OBJDIR)/filesrch.o \
-                $(OBJDIR)/i_stub.o \
+		$(OBJDIR)/i_stub.o \
+		$(OBJDIR)/i_pspinput.o \
 		$(i_system_o)   \
 		$(i_sound_o)    \
 		$(OBJS)
@@ -466,6 +467,9 @@ $(OBJDIR)/%.o: %.s
 
 $(OBJDIR)/i_stub.o: psp/i_stub.c
 	$(CC) $(CFLAGS) -c psp/i_stub.c -o $(OBJDIR)/i_stub.o
+
+$(OBJDIR)/i_pspinput.o: psp/i_pspinput.c psp/i_pspinput.h
+	$(CC) $(CFLAGS) -c psp/i_pspinput.c -o $(OBJDIR)/i_pspinput.o
 
 $(OBJDIR)/SRB2.res: win32/Srb2win.rc win32/afxres.h win32/resource.h
 	$(WINDRES) -i $< -O rc $(WINDRESFLAGS) --include-dir=win32 -o $@ -O coff

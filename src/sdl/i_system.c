@@ -68,11 +68,8 @@
 /// \file
 /// \brief SRB2 system stuff for SDL
 
-#ifdef __PSP__
-#include <pspctrl.h>
-
-// Helper flag to ensure we only initialize the controller sampling mode once
-static int psp_input_initialized = 0;
+#ifdef PSP
+#include "../psp/i_pspinput.h"
 #endif
 
 
@@ -498,113 +495,13 @@ void I_GetJoystickEvents(void)
 	int axisx, axisy;
 
 #ifdef PSP
-    // 1. Safe Initialization
-    if (!psp_input_initialized) {
-        sceCtrlSetSamplingCycle(0);
-        sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
-        psp_input_initialized = 1;
-    }
-
-    // --- GLOBAL VECTOR LINKAGE: Exposed game engine frame parameters ---
-    extern ticcmd_t netcmds[BACKUPTICS][MAXPLAYERS];
-    extern tic_t gametic; 
-
-    SceCtrlData pad;
-
-    if (sceCtrlReadBufferPositive(&pad, 1) >= 0) {
-        event_t event;
-        int active_tic = gametic % BACKUPTICS;
-
-        // --- FIXED MENU EVENT POSTING ENGINE (Stripped of the broken changed mask) ---
-        // This ensures the menus immediately listen to the active physical button states
-        
-        // START BUTTON (Menu Confirm / Advance)
-        if (pad.Buttons & PSP_CTRL_START) {
-            event.type = ev_keydown;
-            event.data1 = KEY_ENTER;
-            D_PostEvent(&event);
-        } else {
-            event.type = ev_keyup;
-            event.data1 = KEY_ENTER;
-            D_PostEvent(&event);
-        }
-
-        // SELECT BUTTON (Menu Back / Cancel / Escape)
-        if (pad.Buttons & PSP_CTRL_SELECT) {
-            event.type = ev_keydown;
-            event.data1 = KEY_ESCAPE;
-            D_PostEvent(&event);
-        } else {
-            event.type = ev_keyup;
-            event.data1 = KEY_ESCAPE;
-            D_PostEvent(&event);
-        }
-
-        // D-PAD UP (Menu Navigation Up)
-        if (pad.Buttons & PSP_CTRL_UP) {
-            event.type = ev_keydown;
-            event.data1 = KEY_UPARROW;
-            D_PostEvent(&event);
-        } else {
-            event.type = ev_keyup;
-            event.data1 = KEY_UPARROW;
-            D_PostEvent(&event);
-        }
-
-        // D-PAD DOWN (Menu Navigation Down)
-        if (pad.Buttons & PSP_CTRL_DOWN) {
-            event.type = ev_keydown;
-            event.data1 = KEY_DOWNARROW;
-            D_PostEvent(&event);
-        } else {
-            event.type = ev_keyup;
-            event.data1 = KEY_DOWNARROW;
-            D_PostEvent(&event);
-        }
-
-
-        // --- DIRECT GAMEPLAY BUFFER INJECTION ---
-        // Keeps continuous physics velocity arrays tracking cleanly for Player 0
-        
-        // 3D Forward / Reverse Velocity Values
-        if (pad.Buttons & PSP_CTRL_UP)         netcmds[active_tic][0].forwardmove = 50;
-        else if (pad.Buttons & PSP_CTRL_DOWN)  netcmds[active_tic][0].forwardmove = -50;
-        else                                   netcmds[active_tic][0].forwardmove = 0;
-
-        // 3D Turning Vectors
-        if (pad.Buttons & PSP_CTRL_RIGHT)      netcmds[active_tic][0].angleturn = -1200;
-        else if (pad.Buttons & PSP_CTRL_LEFT)   netcmds[active_tic][0].angleturn = 1200;
-        else                                   netcmds[active_tic][0].angleturn = 0;
-
-        // Reset the gameplay action flags by default every frame tick loop
-        netcmds[active_tic][0].buttons = 0;
-
-        // Direct button flag mappings to prevent rapid-fire thok loops
-        if (pad.Buttons & PSP_CTRL_CROSS) {
-            netcmds[active_tic][0].buttons = BT_JUMP;
-        }
-        else if (pad.Buttons & PSP_CTRL_SQUARE) {
-            netcmds[active_tic][0].buttons = BT_USE;
-        }
-
-        // Force a flag bit to tell the physics engine this command array is fully updated!
-        netcmds[active_tic][0].angleturn |= TICCMD_RECEIVED;
-    }
+	I_PSPPollInput();
+	return;
 #endif
-
-
-
-
-
-
-
-
 
 	if(!joystick_started) return;
 
 	if (!JoyInfo.dev) I_ShutdownJoystick();
-    
-    // ... the rest of the original joystick code continues natively below ...
 
 
 	//faB: look for as much buttons as g_input code supports,

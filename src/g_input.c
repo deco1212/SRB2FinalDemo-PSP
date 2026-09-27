@@ -618,6 +618,17 @@ void G_Controldefault(void)
 	gamecontrol[gc_scores     ][0] = KEY_TAB;
 	gamecontrol[gc_jump       ][0] = '/';
 	gamecontrol[gc_console    ][0] = KEY_CONSOLE;
+#ifdef PSP
+	// Face buttons and triggers, as sent by psp/i_pspinput.c.
+	// The D-pad sends the arrow keys, so it already uses the bindings above.
+	gamecontrol[gc_jump       ][1] = KEY_JOY1 + 2;  // Cross
+	gamecontrol[gc_fire       ][1] = KEY_JOY1 + 1;  // Circle
+	gamecontrol[gc_use        ][1] = KEY_JOY1 + 3;  // Square (spin)
+	gamecontrol[gc_lightdash  ][1] = KEY_JOY1 + 0;  // Triangle
+	gamecontrol[gc_strafeleft ][1] = KEY_JOY1 + 4;  // L
+	gamecontrol[gc_straferight][1] = KEY_JOY1 + 5;  // R
+	gamecontrol[gc_scores     ][1] = KEY_JOY1 + 10; // Select
+#endif
 }
 
 void G_SaveKeySetting(FILE* f)
