@@ -226,6 +226,7 @@ OBJS := $(i_main_o) \
 		$(OBJDIR)/filesrch.o \
 		$(OBJDIR)/i_stub.o \
 		$(OBJDIR)/i_pspinput.o \
+		$(OBJDIR)/i_pspvideo.o \
 		$(i_system_o)   \
 		$(i_sound_o)    \
 		$(OBJS)
@@ -470,6 +471,9 @@ $(OBJDIR)/i_stub.o: psp/i_stub.c
 
 $(OBJDIR)/i_pspinput.o: psp/i_pspinput.c psp/i_pspinput.h
 	$(CC) $(CFLAGS) -c psp/i_pspinput.c -o $(OBJDIR)/i_pspinput.o
+
+$(OBJDIR)/i_pspvideo.o: psp/i_pspvideo.c psp/i_pspvideo.h
+	$(CC) $(CFLAGS) -c psp/i_pspvideo.c -o $(OBJDIR)/i_pspvideo.o
 
 $(OBJDIR)/r_psp.o: hardware/r_psp/r_psp.c hardware/r_psp/r_psp.h
 	$(CC) $(CFLAGS) $(WFLAGS) -DHWRENDER -c hardware/r_psp/r_psp.c -o $(OBJDIR)/r_psp.o

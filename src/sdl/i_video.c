@@ -98,6 +98,10 @@
 #include "../i_video.h"
 #include "../console.h"
 #include "../command.h"
+#ifdef PSP
+#include <malloc.h> // memalign, for the 16-byte-aligned frame buffer the GE needs
+#include "../psp/i_pspvideo.h"
+#endif
 #ifdef HWRENDER
 #include "../hardware/hw_main.h"
 #include "../hardware/hw_drv.h"
@@ -111,6 +115,8 @@
 #include "filter/filters.h"
 #endif
 
+// No window, so no window icon needed, on PSP.
+#ifndef PSP
 #if !defined(HAVE_IMAGE) && !(defined(DC) || defined(_WIN32_WCE))
 #define LOAD_XPM //I want XPM!
 #include "IMG_xpm.c" //Alam: I don't want to add SDL_Image.dll/so
@@ -120,6 +126,7 @@
 #ifdef HAVE_IMAGE
 #include "SDL_icon.xpm"
 #endif
+#endif // PSP
 
 // maximum number of windowed modes (see windowedModes[][])
 #if defined (_WIN32_WCE) || defined(DC)
@@ -170,11 +177,8 @@ static       SDL_Surface *bufSurface = NULL;
 static       SDL_Surface *icoSurface = NULL;
 static       SDL_Color    localPalette[256];
 static       SDL_Rect   **modeList = NULL;
-#ifdef PSP
-static       Uint8        BitsPerPixel = 16; // the PSP's SDL driver scrambles 8-bit surfaces
-#else
-static       Uint8        BitsPerPixel = 8;
-#endif
+static       Uint8        BitsPerPixel = 8; // On PSP, only used by the (unused there) SDL video path;
+                                             // the real 8-bit frame goes straight to the GE, see i_pspvideo.c
 static       Uint16       realwidth = BASEVIDWIDTH;
 static       Uint16       realheight = BASEVIDHEIGHT;
 #ifdef _WIN32_WCE
@@ -827,6 +831,13 @@ static void displayticrate()
 //
 void I_FinishUpdate(void)
 {
+#ifdef PSP
+	if (!screens[0])
+		return;
+	if (cv_ticrate.value)
+		displayticrate();
+	I_PSPVideoFinishUpdate(screens[0], vid.width, vid.height, vid.rowbytes, (boolean)cv_vidwait.value);
+#else
 	if(!vidSurface)
 		return; //Alam: No software or OpenGl surface
 	if (cv_ticrate.value)
@@ -953,6 +964,7 @@ void I_FinishUpdate(void)
 		OglSdlFinishUpdate(cv_vidwait.value);
 	}
 #endif
+#endif // PSP
 	exposevideo = SDL_FALSE;
 }
 
@@ -982,8 +994,12 @@ void I_SetPalette(RGBA_t* palette)
 		localPalette[i].g = palette[i].s.green;
 		localPalette[i].b = palette[i].s.blue;
 	}
+#ifdef PSP
+	I_PSPVideoSetPalette(palette);
+#else
 	if(vidSurface) SDL_SetColors(vidSurface, localPalette, 0, 256);
 	if(bufSurface) SDL_SetColors(bufSurface, localPalette, 0, 256);
+#endif
 }
 
 // return number of fullscreen + X11 modes
@@ -1194,9 +1210,15 @@ int VID_SetMode(int modeNum)
 
 		if(render_soft == rendermode)
 		{
+#ifdef PSP
+			// The GE was already set up once by I_PSPVideoInit (called
+			// from I_StartupGraphics); there is no SDL surface to size,
+			// and the PSP only ever runs this one mode anyway.
+#else
 			SDL_SetMode(vid.width, vid.height, BitsPerPixel, surfaceFlagsW);
 			if(!vidSurface)
 				I_Error("Could not set vidmode: %s\n",SDL_GetError());
+#endif
 		}
 #ifdef HWRENDER
 		else //(render_soft != rendermode)
@@ -1209,12 +1231,23 @@ int VID_SetMode(int modeNum)
 #endif
 	}
 
+#ifdef PSP
+	// No SDL video surface to size on PSP; the mode we just set is
+	// always vid.width x vid.height (see the PSP branch above).
+	vid.modenum = VID_GetModeForSize(vid.width,vid.height);
+#else
 	vid.modenum = VID_GetModeForSize(vidSurface->w,vidSurface->h);
+#endif
 
 	if(render_soft == rendermode)
 	{
 		vid.rowbytes = vid.width*vid.bpp;
+#ifdef PSP
+		// 16-byte aligned, as required by the GE to texture from it directly.
+		vid.buffer = memalign(16, vid.rowbytes*vid.height*NUMSCREENS);
+#else
 		vid.buffer = malloc(vid.rowbytes*vid.height*NUMSCREENS);
+#endif
 		if(!vid.buffer) I_Error ("Not enough memory for video buffer\n");
 	}
 
@@ -1248,20 +1281,37 @@ void I_StartupGraphics(void)
 	disable_mouse = M_CheckParm("-nomouse");
 	if(disable_mouse)
 		putenv(SDLNOMOUSE);
+#ifdef PSP
+	// The PSP has exactly one usable mode (see windowedModes/DEFAULT_SCR_*
+	// in screen.c); skip the fullscreen-mode-list dance entirely so
+	// VID_NumModes/VID_GetModeForSize just use that plain list.
+	disable_fullscreen = true;
+#else
 	disable_fullscreen = M_CheckParm("-win");
+#endif
 	//if(disable_fullscreen)
 		putenv(SDLVIDEOMID);
 
 
+#ifdef PSP
+	// Video goes straight to the GE (i_pspvideo.c), not through SDL: SDL's
+	// PSP video driver would call sceGuInit() itself, fighting with ours.
+	// Audio still goes through SDL, so its subsystem still needs starting.
+	if(SDL_InitSubSystem(SDL_INIT_AUDIO) < 0)
+		CONS_Printf("Couldn't initialize SDL's Audio: %s\n", SDL_GetError());
+#else
 	// Initialize Audio as well, otherwise Win32's DirectX can not use audio
 	if(SDL_InitSubSystem(SDL_INIT_AUDIO|SDL_INIT_VIDEO) < 0)
 	{
 		CONS_Printf("Couldn't initialize SDL's Audio/Video: %s\n", SDL_GetError());
 		if(SDL_WasInit(SDL_INIT_VIDEO)==0) return;
 	}
+#endif
 	SDL_EnableKeyRepeat(SDL_DEFAULT_REPEAT_DELAY>>1,SDL_DEFAULT_REPEAT_INTERVAL<<2);
 	SDL_JoystickEventState(SDL_IGNORE);
+#ifndef PSP
 	VID_Command_ModeList_f();
+#endif
 	vid.buffer = NULL;  // For software mode
 	vid.width = BASEVIDWIDTH; // Default size for startup
 	vid.height = BASEVIDHEIGHT; // BitsPerPixel is the SDL interface's
@@ -1273,11 +1323,13 @@ void I_StartupGraphics(void)
 	// Window title
 	SDL_WM_SetCaption("SRB2: Starting up", "SRB2");
 
-	// Window icon
+	// Window icon (there is no window on PSP, so nothing to set an icon on)
+#ifndef PSP
 #ifdef HAVE_IMAGE
 	icoSurface = IMG_ReadXPMFromArray(SDL_icon_xpm);
 #endif
 	SDL_WM_SetIcon(icoSurface, NULL);
+#endif
 
 //[segabor]: Mac hack
 //    if(M_CheckParm("-opengl"))
@@ -1324,6 +1376,15 @@ void I_StartupGraphics(void)
 #endif
 	if(render_soft == rendermode)
 	{
+#ifdef PSP
+		// Set up the GE (VRAM buffers, CLUT, display on) and allocate the
+		// engine's frame buffer 16-byte aligned, as the GE needs to
+		// texture from it directly (see i_pspvideo.c).
+		I_PSPVideoInit();
+		vid.rowbytes = vid.width * vid.bpp;
+		vid.buffer = memalign(16, vid.width * vid.height * vid.bpp * NUMSCREENS);
+		if(!vid.buffer) CONS_Printf ("Not enough memory for video buffer\n");
+#else
 		SDL_SetMode(vid.width, vid.height, BitsPerPixel, surfaceFlagsW);
 		if(!vidSurface)
 		{
@@ -1335,8 +1396,11 @@ void I_StartupGraphics(void)
 		vid.rowbytes = vid.width * vid.bpp;
 		vid.buffer = malloc(vid.width * vid.height * vid.bpp * NUMSCREENS);
 		if(!vid.buffer) CONS_Printf ("Not enough memory for video buffer\n");
+#endif
 	}
+#ifndef PSP
 	VID_Command_Info_f();
+#endif
 	if(!disable_mouse) SDL_ShowCursor(SDL_DISABLE);
 	doUngrabMouse();
 
@@ -1356,6 +1420,11 @@ void I_ShutdownGraphics(void)
 	icoSurface = NULL;
 	if(render_soft == rendermode)
 	{
+#ifdef PSP
+		I_PSPVideoShutdown();
+		if(vid.buffer) free(vid.buffer);
+		vid.buffer = NULL;
+#else
 		vidSurface = NULL; //Alam: SDL_Video system free vidSurface for me
 		if(vid.buffer) free(vid.buffer);
 		vid.buffer = NULL;
@@ -1367,6 +1436,7 @@ void I_ShutdownGraphics(void)
 		if(f2xSurface) SDL_FreeSurface(f2xSurface);
 		f2xSurface = NULL;
 #endif
+#endif
 	}
 #ifdef HWRENDER
 	else
@@ -1376,5 +1446,7 @@ void I_ShutdownGraphics(void)
 #endif
 	graphics_started = false;
 	CONS_Printf("shut down\n");
+#ifndef PSP
 	SDL_QuitSubSystem(SDL_INIT_VIDEO);
+#endif
 }
