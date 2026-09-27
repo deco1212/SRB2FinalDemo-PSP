@@ -62,10 +62,8 @@ int logstream = INVALID_HANDLE_VALUE;
 
 #ifdef PSP
 #include <pspkernel.h>
-#include <psputility.h>
-
-// Keep ONLY this line here to unlock the extra 32MB of RAM on your hardware!
-PSP_LARGE_MEMORY_SUPPORT();
+// The extra RAM of 64 MB models is enabled by MEMSIZE=1 in PARAM.SFO (see the
+// EBOOT.PBP rule in the makefile), not by anything in the code.
 #endif
 
 #ifdef _arch_dreamcast
