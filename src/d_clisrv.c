@@ -661,52 +661,10 @@ static void CL_ConnectToServer(void)
 	asksent = (tic_t)-TICRATE;
 	SL_ClearServerList(servernode);
 	do
-
 	{
 		switch(cl_mode)
 		{
 			case cl_searching:
-
-#ifdef PSP
-                // --- DEFINITIVE STANDALONE NATIVE LEVEL SETUP GATE ---
-                server = true;
-                serverrunning = true;
-                netgame = false;     
-                multiplayer = false;  
-                
-                SV_ResetServer();
-                
-                consoleplayer = 0;
-                displayplayer = 0;
-                secondarydisplayplayer = 0;
-                serverplayer = 0;
-                
-                playeringame[0] = true; 
-                doomcom->numplayers = 1;
-                
-                // 1. ABSOLUTE CRASH FIX: Forcefully initialize player profile data structures!
-                //    This completely wipes the PST_DEAD flags and sets standard startup numbers.
-                memset(&players[0], 0, sizeof(player_t));
-                players[0].playerstate = PST_LIVE; // Forces structural life tracking to active
-                players[0].skincolor = 1; // Index 1 restores Sonic's true native blue rendering profile!
-                players[0].lives = 3;              // Set starter lives counter array size
-                players[0].health = 1;             // Assign baseline structure health
-                
-                // 2. Shift the engine status layout flags to full active level gameplay
-                gamestate = GS_LEVEL; 
-                
-                // 3. Executes the verified 4-argument immediate map constructor safely:
-                G_InitNew(sk_medium, "MAP01", 0, false);
-                
-                return;
-#endif
-
-
-
-
-
-
-
 				// serverlist is updated by GetPacket function
 				if(serverlistcount > 0)
 				{
@@ -831,10 +789,6 @@ static void CL_ConnectToServer(void)
 				if(nodeingame[i]) numnodes++;
 		}
 	} while(!(cl_mode == cl_connected && (!server || (server && nodewaited <= numnodes))));
-
-#ifdef PSP
-psp_bypass_net_loop:
-#endif
 
 	DEBFILE(va("Synchronisation Finished\n"));
 
