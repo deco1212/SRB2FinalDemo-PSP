@@ -9,7 +9,9 @@ Last updated: 2026-09-27.
 - Builds with the current toolchain: `./build.sh`.
 - Boots with the official 1.09 data (all 12 checksums match), reaches the title
   screen and menus. Single player starts a level through the original 1.09 code path.
-- Picture: correct at 480x272 (checked by eye in PPSSPP).
+- Picture: the engine renders 320x200 in 256 colours; `src/psp/i_pspvideo.c` hands
+  the frame to the GPU as an 8-bit texture, which scales it to 435x272 (black bars left
+  and right). Not yet checked by eye on a PSP.
 - Controls: menu and gameplay, standard key events from `src/psp/i_pspinput.c`.
   D-pad/stick = arrows, Cross jump/confirm, Circle fire/back, Square spin,
   Triangle lightdash, L/R strafe, Start menu, Select scores.
@@ -35,6 +37,11 @@ PPSSPP estimates PSP CPU time, so these are indicative; a real PSP is the final 
 | Date | Build | Title | MAP01 start | Where the time goes (MAP01, per frame) |
 |---|---|---|---|---|
 | 2026-09-27 | SDL 16-bit output, 480x272 | 15-20 fps | 6 fps | screen update 65 ms, 3D view 60 ms, game logic 24 ms, HUD etc. 9 ms |
+| 2026-09-27 | GU output (T8 texture), 320x200, vid_wait on | 35 fps (cap) | 14 fps | 3D view 42 ms, screen update 12 ms (vblank wait), game logic 9 ms |
+| 2026-09-27 | same, vid_wait off (new default) | 35 fps (cap) | 17 fps | 3D view 42 ms, game logic 9 ms, HUD etc. 8 ms, screen update 0 ms |
+
+Compiler flags (`PSPOPT`): `-Os -ffloat-store`, `-Os`, `-O2` measured equal within noise
+in MAP01 (6 fps build). Recheck on hardware.
 
 How to measure: `./build.sh profile`, then `./run.sh log 40` (title). For a level, put
 `devmode 1` and `map map01` on two lines in the emulator's `autoexec.cfg` (in
@@ -47,8 +54,9 @@ How to measure: `./build.sh profile`, then `./run.sh log 40` (title). For a leve
      (integer decoder) is usually much cheaper on this CPU, but it needs an SDL_mixer
      built for Tremor; the toolchain's SDL_mixer is built for libvorbisfile.
      Quick test: set `digmusic "Off"` (or turn the music volume to 0) and compare fps.
-   - Compiler flags: `-Os -ffloat-store` come from the PC makefile. `-ffloat-store`
-     exists for x87 PCs and only slows float code on MIPS; `-O2` may beat `-Os`.
+   - The software 3D view is now the main cost (42 of ~58 ms per frame in MAP01).
+     Split it further with the profiler (walls, floors/planes, sprites) before
+     choosing: faster column/span drawers, or the GPU 3D renderer (step 3).
 3. GPU 3D renderer (`src/hardware/r_psp/`): draft only. Missing before it can work:
    persistent texture storage (it uses per-frame `sceGuGetMemory`), the camera
    transform in `SetTransform`, and building the `hw_*.c` renderer files for PSP.
