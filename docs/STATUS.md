@@ -30,6 +30,16 @@ Last updated: 2026-09-27.
 - **Intro animation before the menu:** reported broken; not investigated since the
   data and display fixes. Recheck first.
 
+## Performance (PPSSPP, 222 MHz, `./build.sh profile`)
+PPSSPP estimates PSP CPU time, so these are indicative; a real PSP is the final word.
+| Date | Build | Title | MAP01 start | Where the time goes (MAP01, per frame) |
+|---|---|---|---|---|
+| 2026-09-27 | SDL 16-bit output, 480x272 | 15-20 fps | 6 fps | screen update 65 ms, 3D view 60 ms, game logic 24 ms, HUD etc. 9 ms |
+
+How to measure: `./build.sh profile`, then `./run.sh log 40` (title). For a level, put
+`devmode 1` and `map map01` on two lines in the emulator's `autoexec.cfg` (in
+`~/.config/ppsspp/PSP/GAME/SRB2TEST/`), run, then delete that file.
+
 ## Next steps (in order)
 1. Try this build on a real PSP with `vid_ticrate "On"`; write the numbers here.
 2. Performance candidates, cheapest first. Each needs a before/after number on hardware:

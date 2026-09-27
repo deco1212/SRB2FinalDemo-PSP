@@ -70,6 +70,7 @@
 #include "v_video.h"
 #include "w_wad.h"
 #include "z_zone.h"
+#include "psp/i_pspprof.h"
 #include "d_main.h"
 #include "d_netfil.h"
 #include "m_cheat.h"
@@ -249,7 +250,9 @@ static void D_Display(void)
 				I_OsPolling();
 				I_UpdateNoBlit();
 				M_Drawer(); // menu is drawn even on top of wipes
+				PROF_BEGIN(PROF_BLIT);
 				I_FinishUpdate(); // page flip or blit buffer
+				PROF_END(PROF_BLIT);
 			} while (!done && I_GetTime() < (unsigned)y);
 		}
 
@@ -274,7 +277,9 @@ static void D_Display(void)
 			I_OsPolling();
 			I_UpdateNoBlit();
 			M_Drawer(); // menu is drawn even on top of wipes
+			PROF_BEGIN(PROF_BLIT);
 			I_FinishUpdate(); // page flip or blit buffer
+			PROF_END(PROF_BLIT);
 		} while(I_GetTime() < (unsigned)y);
 	}
 
@@ -381,7 +386,11 @@ static void D_Display(void)
 				else
 #endif
 				if(rendermode != render_none)
+				{
+					PROF_BEGIN(PROF_RENDER);
 					R_RenderPlayerView(&players[displayplayer]);
+					PROF_END(PROF_RENDER);
+				}
 #ifdef CLIENTPREDICTION2
 				players[displayplayer].mo->flags2 &=~MF2_DONTDRAW;
 #endif
@@ -466,7 +475,9 @@ static void D_Display(void)
 			V_DrawString(BASEVIDWIDTH-V_StringWidth(s), BASEVIDHEIGHT-ST_HEIGHT-10, V_WHITEMAP, s);
 		}
 
+		PROF_BEGIN(PROF_BLIT);
 		I_FinishUpdate(); // page flip or blit buffer
+		PROF_END(PROF_BLIT);
 		return;
 	}
 
@@ -493,7 +504,9 @@ static void D_Display(void)
 			I_OsPolling();
 			I_UpdateNoBlit();
 			M_Drawer(); // menu is drawn even on top of wipes
+			PROF_BEGIN(PROF_BLIT);
 			I_FinishUpdate(); // page flip or blit buffer
+			PROF_END(PROF_BLIT);
 		} while(!done && I_GetTime() < (unsigned)y);
 	}
 #ifdef HWRENDER
@@ -516,7 +529,9 @@ static void D_Display(void)
 			I_OsPolling();
 			I_UpdateNoBlit();
 			M_Drawer(); // menu is drawn even on top of wipes
+			PROF_BEGIN(PROF_BLIT);
 			I_FinishUpdate(); // page flip or blit buffer
+			PROF_END(PROF_BLIT);
 		} while(I_GetTime() < (unsigned)y);
 	}
 #endif
@@ -569,6 +584,8 @@ void D_SRB2Loop(void)
 
 	for(;;)
 	{
+		PROF_FRAME();
+
 		// get real tics
 		entertic = I_GetTime();
 		realtics = entertic - oldentertics;
@@ -582,7 +599,9 @@ void D_SRB2Loop(void)
 
 		if(!realtics && !singletics)
 		{
+			PROF_BEGIN(PROF_IDLE);
 			I_Sleep();
+			PROF_END(PROF_IDLE);
 			continue;
 		}
 
@@ -591,7 +610,9 @@ void D_SRB2Loop(void)
 #endif
 
 		// process tics (but maybe not if realtic == 0)
+		PROF_BEGIN(PROF_TICS);
 		TryRunTics(realtics);
+		PROF_END(PROF_TICS);
 
 #ifdef CLIENTPREDICTION2
 		if(singletics || supdate)
@@ -603,7 +624,9 @@ void D_SRB2Loop(void)
 			rendertimeout = entertic+TICRATE/17;
 
 			// Update display, next frame, with current state.
+			PROF_BEGIN(PROF_DISPLAY);
 			D_Display();
+			PROF_END(PROF_DISPLAY);
 			supdate = false;
 		}
 		else if(rendertimeout < entertic) // in case the server hang or netsplit

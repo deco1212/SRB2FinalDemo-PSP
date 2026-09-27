@@ -121,6 +121,11 @@ PSPDEV ?= $(shell psp-config --pspdev-path 2>/dev/null || echo /usr/local/pspdev
 PSPINC=-I$(PSPDEV)/psp/include -I$(PSPDEV)/psp/include/SDL -I$(PSPDEV)/psp/sdk/include
 M5=-march=allegrex -std=gnu89 $(PSPINC) -D__PSP__ -DPSP
 M4=-march=allegrex -std=gnu89 $(PSPINC) -D__PSP__ -DPSP
+OBJS += $(OBJDIR)/i_pspprof.o
+ifdef PSP_PROFILE
+# frame-time profiler, see psp/i_pspprof.h (./build.sh profile)
+M5 += -DPSP_PROFILE
+endif
 
    LIBS += -L$(PSPDEV)/psp/lib -L$(PSPDEV)/psp/sdk/lib -lpspgum -lpspgu -lpspaudio -lpspctrl -lpspge -lpspdisplay -lpsphprm -lpspirkeyb -lvorbisfile -lvorbis -logg -lpsppower
 else
@@ -282,6 +287,9 @@ $(BIN)/EBOOT.PBP: $(BIN)/$(EXENAME)
 	psp-fixup-imports $(BIN)/$(EXENAME)
 	mksfoex -d MEMSIZE=1 "SRB2 PSP" $(BIN)/PARAM.SFO
 	pack-pbp $(BIN)/EBOOT.PBP $(BIN)/PARAM.SFO NULL NULL NULL NULL NULL $(BIN)/$(EXENAME) NULL
+
+$(OBJDIR)/i_pspprof.o: psp/i_pspprof.c psp/i_pspprof.h
+	$(CC) $(CFLAGS) -c psp/i_pspprof.c -o $(OBJDIR)/i_pspprof.o
 
 $(OBJDIR):
 	@mkdir -p $(OBJDIR)

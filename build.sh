@@ -2,6 +2,7 @@
 # Build SRB2 for PSP into build/EBOOT.PBP.
 #   ./build.sh          build (only changed files are recompiled)
 #   ./build.sh clean    delete build/ and rebuild everything
+#   ./build.sh profile  build with the frame-time profiler (see src/psp/i_pspprof.h)
 # The full compiler output goes to build/build.log; on failure only the
 # errors are printed, so they can be pasted straight into a chat.
 set -u
@@ -16,11 +17,16 @@ if ! command -v psp-config >/dev/null 2>&1; then
 fi
 
 [ "${1:-}" = clean ] && rm -rf build
-mkdir -p build/obj
+OBJ=obj EXTRA=
+if [ "${1:-}" = profile ]; then
+	OBJ=obj-profile EXTRA=PSP_PROFILE=1   # separate objects: the flag changes every file
+fi
+mkdir -p build/$OBJ
 
 echo "Building with toolchain at $(psp-config --pspdev-path) ..."
-make -C src -j"$(nproc)" SDL=1 PSP=1 NOHW=1 NOASM=1 CC=psp-gcc \
-	OBJDIR=../build/obj BIN=../build ../build/srb2 ../build/EBOOT.PBP \
+rm -f build/srb2   # relink every time: normal and profile builds share the output
+make -C src -j"$(nproc)" SDL=1 PSP=1 NOHW=1 NOASM=1 CC=psp-gcc $EXTRA \
+	OBJDIR=../build/$OBJ BIN=../build ../build/srb2 ../build/EBOOT.PBP \
 	> build/build.log 2>&1   # paths relative to src/: make breaks on spaces
 status=$?
 
