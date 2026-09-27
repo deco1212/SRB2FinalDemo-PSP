@@ -116,10 +116,13 @@ endif #ifdef SDL
 ifndef NONX86
 ifndef GCC29
 ifdef PSP
-M5=-march=allegrex -std=gnu89 -I/usr/local/pspdev/psp/sdk/include -D__PSP__ -DPSP
-M4=-march=allegrex -std=gnu89 -I/usr/local/pspdev/psp/sdk/include -D__PSP__ -DPSP
+# Ask the toolchain where it is installed (/opt/pspdev for current releases)
+PSPDEV ?= $(shell psp-config --pspdev-path 2>/dev/null || echo /usr/local/pspdev)
+PSPINC=-I$(PSPDEV)/psp/include -I$(PSPDEV)/psp/include/SDL -I$(PSPDEV)/psp/sdk/include
+M5=-march=allegrex -std=gnu89 $(PSPINC) -D__PSP__ -DPSP
+M4=-march=allegrex -std=gnu89 $(PSPINC) -D__PSP__ -DPSP
 
-   LIBS += -L/usr/local/pspdev/psp/sdk/lib -lpspgu -lpspaudio -lpspctrl -lpspge -lpspdisplay -lpsphprm -lpspirkeyb -lvorbisidec -logg -lpsppower
+   LIBS += -L$(PSPDEV)/psp/lib -L$(PSPDEV)/psp/sdk/lib -lpspgu -lpspaudio -lpspctrl -lpspge -lpspdisplay -lpsphprm -lpspirkeyb -lvorbisidec -logg -lpsppower
 else
     M5=-march=pentium
     M4=-march=i486
@@ -274,10 +277,10 @@ $(BIN)/$(EXENAME): $(OBJS) $(OBJDIR)/d_netcmd.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(OBJS) $(OBJDIR)/d_netcmd.o \
 	-o $(BIN)/$(EXENAME) $(LIBS)
 
-../bin/Release/EBOOT.PBP: ../bin/Release/srb2
-	psp-fixup-imports ../bin/Release/srb2
-	mksfoex -d MEMSIZE=1 "SRB2 PSP" ../bin/Release/PARAM.SFO
-	pack-pbp ../bin/Release/EBOOT.PBP ../bin/Release/PARAM.SFO NULL NULL NULL NULL NULL ../bin/Release/srb2 NULL
+$(BIN)/EBOOT.PBP: $(BIN)/$(EXENAME)
+	psp-fixup-imports $(BIN)/$(EXENAME)
+	mksfoex -d MEMSIZE=1 "SRB2 PSP" $(BIN)/PARAM.SFO
+	pack-pbp $(BIN)/EBOOT.PBP $(BIN)/PARAM.SFO NULL NULL NULL NULL NULL $(BIN)/$(EXENAME) NULL
 
 $(OBJDIR):
 	@mkdir -p $(OBJDIR)
