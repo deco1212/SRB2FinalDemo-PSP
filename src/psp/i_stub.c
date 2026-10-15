@@ -52,9 +52,10 @@ boolean I_InitNetwork(void)
 }
 
 // ---- mserv.h ----
-consvar_t cv_masterserver = {"masterserver", "", 0, NULL, NULL, 0, NULL, NULL, 0, 0, NULL};
-consvar_t cv_servername   = {"servername", "", 0, NULL, NULL, 0, NULL, NULL, 0, 0, NULL};
-consvar_t cv_internetserver = {"internetserver", "0", 0, NULL, NULL, 0, NULL, NULL, 0, 0, NULL};
+// Never registered, so .string (7th field) must be set here: d_clisrv.c reads it.
+consvar_t cv_masterserver = {"masterserver", "", 0, NULL, NULL, 0, "", NULL, 0, 0, NULL};
+consvar_t cv_servername   = {"servername", "SRB2 PSP", 0, NULL, NULL, 0, "SRB2 PSP", NULL, 0, 0, NULL};
+consvar_t cv_internetserver = {"internetserver", "0", 0, NULL, NULL, 0, "0", NULL, 0, 0, NULL};
 
 void RegisterServer(int s, int port)
 {
