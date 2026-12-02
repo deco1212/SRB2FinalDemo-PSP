@@ -3,7 +3,33 @@
 A handoff, not a history: what works now, what is broken, what to do next.
 Rules are in `CLAUDE.md`. History is in `git log`. Update this file at the end of every session.
 
-Last updated: 2026-09-27.
+Last updated: 2026-11-08.
+
+## Session 2026-11-08 (claude.ai with repo access): why the console shut off
+- Cause found, with a controlled experiment: the engine keeps all 13 data files
+  open at once (`wadfile_t.handle`) and opens each a second time for its
+  checksum. The owner's PSP-3000 (custom firmware) refuses the 14th open
+  descriptor (0-12 work; with stdio's 3 and the crumb log's own handle, a probe
+  opened 9 more). The checksum `fopen` returned NULL on the 9th file and
+  `md5_stream(NULL)` crashed. Giving the crumb log one permanent handle moved
+  the crash from the 10th file to the 9th. Why the limit is 13 is not known (the
+  errno of the failed open was not reliable).
+- Fix: `src/w_wad.c`, `W_GetHandle` with `MAX_OPEN_WADS` 4. Each data file is
+  closed after loading and reopened when a lump is read. The checksum code is
+  unchanged. Hardware run: all files load, the GPU output runs (30 frames
+  logged), startup reaches `R_Init`.
+- Second hardware crash (2026-12-02): after the config, the console shut off in
+  `G_LoadGameData`. `gamedata.dat` holds a 4-byte value at offset 1561, and the
+  little-endian `READLONG`/`WRITELONG` in `byteptr.h` do plain 4-byte loads and
+  stores, which fault at unaligned addresses on a real PSP (PPSSPP allows them).
+  Fix: a PSP branch in `byteptr.h` that copies every value byte by byte. This
+  also covers save games and anything else built with those macros. Tested on
+  the PC with an alignment checker; not yet run on hardware.
+- New tool: `./build.sh crumbs` writes `crumbs.txt` into the game folder
+  (`src/psp/i_pspcrumb.*`): startup progress, each GPU step of the first 30
+  frames, free-RAM numbers and a file-handle probe. It closes the file after
+  every line, so it survives a power-off. It slows startup; use it only to hunt
+  crashes.
 
 ## Session 2026-09-27 (Claude Code) in one list
 Each item is its own commit; `git log` has the reasons and measurements.
@@ -29,10 +55,19 @@ Each item is its own commit; `git log` has the reasons and measurements.
 - Sonic is blue (the startup hack that forced colour 1, Grey, is gone).
 - Music: OGG plays through the correct decoder (`-lvorbisfile`) and straight from
   memory (no temp file on the memory stick per song change).
-- Real PSP: the owner's earlier builds boot on hardware. The builds since
-  2026-09-27 have **not** been tried on a PSP yet.
+- Real PSP (owner's PSP-3000, custom firmware): until 2026-11-08 these builds shut
+  the console off while loading the data files (see the session above). With the
+  handle cache startup runs through to `R_Init`. Title screen and gameplay on
+  hardware: not yet confirmed.
 
 ## Broken or unknown
+- **The PSP folder must hold the official data, exactly the files in `bin/Release`**
+  (not `srb2`, `srb2.wad`, the DLLs). A September set (`tails.plr` with the
+  `runonwater` skin keyword, a 35 MB `srb2.wad`, a `config.cfg` full of `gr_*`
+  commands, no `zim.dta`) stops the game with `I_Error: R_AddSkins: Unknown keyword
+  'runonwater'`. `IdentifyVersion` prefers `srb2.wad` over `srb2.srb`, and the
+  checksum check is compiled out on PSP (`#ifndef PSP` in `d_main.c`), so wrong
+  data loads silently. All 12 checked files in `bin/Release` match the checksums.
 - **Speed on a real PSP: not measured.** Turn on the frame-rate display with
   `vid_ticrate "On"` in `config.cfg` and note the number in a few places (title,
   GFZ1 start, busy areas), each time something performance-related changes.
@@ -78,6 +113,16 @@ How to measure: `./build.sh profile`, then `./run.sh log 40` (title). For a leve
    it once the 3D view is fast enough to draw 60 frames.
 
 ## Tried and ruled out
+- Memory as the cause of the console shutting off: `Z_Init`'s 32 MB `malloc`
+  succeeds on the PSP-3000 and the zone is cleared. "system memory 16MB free" is a
+  placeholder: `I_GetFreeMem` returns 16 MB on any platform the code does not know.
+- `srb2.wad` next to `srb2.srb`: the wrong file gets loaded, but removing it did
+  not stop the shutdown.
+- A PRX build: `BUILD_PRX` is set in `src/makefile.cfg` but nothing uses it; the
+  binary is a plain ELF.
+- Damaged copies on the memory stick: the stick's files hash the same as the PC's
+  (`drill.dta` is byte-identical to the September one that loaded in the emulator).
+- `src/psp_stubs.c` (commit 270cc1b) is not built by any makefile: dead code.
 - `PSP_LARGE_MEMORY_SUPPORT()`: not a PSP SDK macro; did nothing. Extra RAM comes
   from `MEMSIZE=1` in `PARAM.SFO`.
 - 8-bit SDL display surface on PSP: SDL's PSP driver scrambles it (four squeezed copies).

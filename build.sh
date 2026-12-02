@@ -3,6 +3,8 @@
 #   ./build.sh          build (only changed files are recompiled)
 #   ./build.sh clean    delete build/ and rebuild everything
 #   ./build.sh profile  build with the frame-time profiler (see src/psp/i_pspprof.h)
+#   ./build.sh crumbs   build that writes crumbs.txt to the game folder, to find where a
+#                       crash on a real PSP happens (see src/psp/i_pspcrumb.h)
 # The full compiler output goes to build/build.log; on failure only the
 # errors are printed, so they can be pasted straight into a chat.
 set -u
@@ -20,6 +22,9 @@ fi
 OBJ=obj EXTRA=
 if [ "${1:-}" = profile ]; then
 	OBJ=obj-profile EXTRA=PSP_PROFILE=1   # separate objects: the flag changes every file
+fi
+if [ "${1:-}" = crumbs ]; then
+	OBJ=obj-crumbs EXTRA=PSP_CRUMBS=1     # same reason; breadcrumb log, see src/psp/i_pspcrumb.h
 fi
 mkdir -p build/$OBJ
 

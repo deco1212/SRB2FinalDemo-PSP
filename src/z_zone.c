@@ -24,6 +24,9 @@
 #include "m_argv.h"
 #include "i_video.h"
 #include "doomstat.h"
+#ifdef PSP
+#include "psp/i_pspcrumb.h"
+#endif
 #ifdef HWRENDER
 #include "hardware/hw_main.h" // for hardware memory stats
 #endif
@@ -98,12 +101,22 @@ void Z_Init(void)
 	CONS_Printf("%d megabytes requested for Z_Init.\n", mb_used);
 	size = mb_used<<20;
 	mainzone = (memzone_t*)malloc(size);
+#ifdef PSP
+	PSP_CRUMB("Z_Init: malloc(%d MB) gave %p", (int)mb_used, (void *)mainzone); // see psp/i_pspcrumb.h
+	PSP_CRUMB_MEM("after the Z_Init malloc");
+#endif
 	if(!mainzone)
 		I_Error("Could not allocate %d megabytes.\n"
 			"Please use the -mb parameter and specify a lower value.\n", mb_used);
 
 	// touch memory to stop swapping
+#ifdef PSP
+	PSP_CRUMB("Z_Init: clearing the zone");
+#endif
 	memset(mainzone, 0, size);
+#ifdef PSP
+	PSP_CRUMB("Z_Init: zone cleared");
+#endif
 
 	mainzone->size = size;
 

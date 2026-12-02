@@ -16,7 +16,47 @@
 /// \file
 /// \brief Macros to read/write from/to a char*, used for packet creation and such
 
-#ifndef __BIG_ENDIAN__
+#if defined(PSP) && defined(__GNUC__)
+//
+// PSP: little-endian, but its CPU faults on a 2-, 4- or 8-byte load or store
+// at an address that is not a multiple of that size. PPSSPP lets it through,
+// a real PSP stops. Save data, game data and network packets pack values at
+// any offset (gamedata.dat has a 4-byte value at offset 1561), so every value
+// is copied one byte at a time here.
+//
+#define BP_WRITE(p,T,b)     do { T v_tmp = (T)(b); byte* d_tmp = (byte*)(p); const byte* s_tmp = (const byte*)&v_tmp; \
+                                 size_t i_tmp; for(i_tmp = 0; i_tmp < sizeof(T); i_tmp++) d_tmp[i_tmp] = s_tmp[i_tmp]; \
+                                 p = (void*)(d_tmp + sizeof(T)); } while(0)
+#define BP_READ(p,T)        ({ T v_tmp; const byte* s_tmp = (const byte*)(p); byte* d_tmp = (byte*)&v_tmp; \
+                                 size_t i_tmp; for(i_tmp = 0; i_tmp < sizeof(T); i_tmp++) d_tmp[i_tmp] = s_tmp[i_tmp]; \
+                                 p = (void*)(s_tmp + sizeof(T)); v_tmp; })
+
+#define WRITEBYTE(p,b)      BP_WRITE(p, byte, b)
+#define WRITECHAR(p,b)      BP_WRITE(p, char, b)
+#define WRITESHORT(p,b)     BP_WRITE(p, short, b)
+#define WRITEUSHORT(p,b)    BP_WRITE(p, USHORT, b)
+#define WRITELONG(p,b)      BP_WRITE(p, long, b)
+#define WRITEULONG(p,b)     BP_WRITE(p, ULONG, b)
+#define WRITEFIXED(p,b)     BP_WRITE(p, fixed_t, b)
+#define WRITEANGLE(p,b)     BP_WRITE(p, angle_t, b)
+#define WRITEDOUBLE(p,b)    BP_WRITE(p, double, b)
+#define WRITESTRING(p,b)    { int tmp_i = 0; do { WRITECHAR(p, b[tmp_i]); } while(b[tmp_i++]); }
+#define WRITESTRINGN(p,b,n) { int tmp_i = 0; do { WRITECHAR(p, b[tmp_i]); if(!b[tmp_i]) break; tmp_i++; } while(tmp_i < n); }
+#define WRITEMEM(p,s,n)     memcpy(p, s, n);p+=n
+
+#define READBYTE(p)         BP_READ(p, byte)
+#define READCHAR(p)         BP_READ(p, char)
+#define READSHORT(p)        BP_READ(p, short)
+#define READUSHORT(p)       BP_READ(p, USHORT)
+#define READLONG(p)         BP_READ(p, long)
+#define READULONG(p)        BP_READ(p, ULONG)
+#define READFIXED(p)        BP_READ(p, fixed_t)
+#define READANGLE(p)        BP_READ(p, angle_t)
+#define READDOUBLE(p)       BP_READ(p, double)
+#define READSTRING(p,s)     { int tmp_i = 0; do { s[tmp_i] = READBYTE(p); } while(s[tmp_i++]); }
+#define SKIPSTRING(p)       while(READBYTE(p))
+#define READMEM(p,s,n)      memcpy(s, p, n); p += n
+#elif !defined(__BIG_ENDIAN__)
 //
 // Little-endian machines
 //

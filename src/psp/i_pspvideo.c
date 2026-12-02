@@ -14,6 +14,7 @@
 #include <pspkernel.h>
 
 #include "i_pspvideo.h"
+#include "i_pspcrumb.h"
 
 // The PSP's only display resolution.
 #define SCR_WIDTH  480
@@ -28,6 +29,16 @@
 // blit within a small run of the texture cache instead of thrashing it
 // across the whole row, and is noticeably faster than a single huge sprite.
 #define STRIP_WIDTH 64
+
+#ifdef PSP_CRUMBS
+// Breadcrumbs (see i_pspcrumb.h): every step of the first 30 frames, then one
+// line per 600 frames. After a crash, the last line left in crumbs.txt shows
+// which GPU step was running.
+#define FRAME_CRUMB(what) do { if (frameNo < 30 || frameNo % 600 == 0) \
+		PSP_CRUMB("frame %d: %s", frameNo, what); } while (0)
+#else
+#define FRAME_CRUMB(what)
+#endif
 
 // One display list, rebuilt every frame.
 static unsigned int __attribute__((aligned(16))) displayList[4096];
@@ -51,9 +62,14 @@ void I_PSPVideoInit(void)
 	void *drawBuffer = guGetStaticVramBuffer(BUF_WIDTH, SCR_HEIGHT, GU_PSM_5650);
 	void *dispBuffer = guGetStaticVramBuffer(BUF_WIDTH, SCR_HEIGHT, GU_PSM_5650);
 
+	PSP_CRUMB("video init: VRAM draw buffer %p, display buffer %p, list %p, CLUT %p",
+		drawBuffer, dispBuffer, (void *)displayList, (void *)clut);
+	PSP_CRUMB("video init: before sceGuInit");
 	sceGuInit();
+	PSP_CRUMB("video init: sceGuInit done");
 
 	sceGuStart(GU_DIRECT, displayList);
+	PSP_CRUMB("video init: sceGuStart done");
 
 	sceGuDrawBuffer(GU_PSM_5650, drawBuffer, BUF_WIDTH);
 	sceGuDispBuffer(SCR_WIDTH, SCR_HEIGHT, dispBuffer, BUF_WIDTH);
@@ -75,6 +91,7 @@ void I_PSPVideoInit(void)
 
 	sceGuFinish();
 	sceGuSync(GU_SYNC_FINISH, GU_SYNC_WHAT_DONE);
+	PSP_CRUMB("video init: first sceGuSync done");
 
 	// The swap takes effect at the next vblank by itself, so the game never
 	// has to block waiting for one (see I_PSPVideoFinishUpdate). The buffer
@@ -85,6 +102,7 @@ void I_PSPVideoInit(void)
 
 	sceDisplayWaitVblankStart();
 	sceGuDisplay(GU_TRUE);
+	PSP_CRUMB("video init: display on");
 }
 
 void I_PSPVideoSetPalette(const RGBA_t *palette)
@@ -116,13 +134,18 @@ void I_PSPVideoFinishUpdate(const byte *frame, int width, int height, int rowbyt
 	int dstX = (SCR_WIDTH - dstWidth) / 2;
 	int dstY = 0;
 	int x;
+	static int frameNo; // frames drawn so far, counted for the breadcrumb log only
+
+	FRAME_CRUMB("start");
 
 	// The GE reads the frame and CLUT straight out of main RAM, so make
 	// sure both are actually written out of the CPU's data cache first.
 	sceKernelDcacheWritebackRange((void *)frame, rowbytes * height);
 	sceKernelDcacheWritebackRange(clut, sizeof(clut));
+	FRAME_CRUMB("cache written back");
 
 	sceGuStart(GU_DIRECT, displayList);
+	FRAME_CRUMB("sceGuStart done");
 
 	sceGuClutMode(GU_PSM_8888, 0, 0xff, 0);
 	sceGuClutLoad(sizeof(clut) / 8 / sizeof(clut[0]), clut); // 256 colours, in blocks of 8
@@ -131,10 +154,12 @@ void I_PSPVideoFinishUpdate(const byte *frame, int width, int height, int rowbyt
 	// The frame is new data at the same address every time: drop whatever
 	// the GE's texture cache still holds from the previous frame.
 	sceGuTexFlush();
+	FRAME_CRUMB("texture and CLUT set");
 
 	// Two buffers alternate on screen, so the letterbox bars must be cleared
 	// in each one; clearing every frame is the simple way to cover both.
 	sceGuClear(GU_COLOR_BUFFER_BIT);
+	FRAME_CRUMB("cleared");
 
 	for (x = 0; x < width; x += STRIP_WIDTH)
 	{
@@ -167,13 +192,18 @@ void I_PSPVideoFinishUpdate(const byte *frame, int width, int height, int rowbyt
 			2, 0, vertices);
 	}
 
+	FRAME_CRUMB("strips queued");
 	sceGuFinish();
+	FRAME_CRUMB("sceGuFinish done");
 	sceGuSync(GU_SYNC_FINISH, GU_SYNC_WHAT_DONE);
+	FRAME_CRUMB("sceGuSync done, GPU finished the frame");
 
 	if (vidwait)
 		sceDisplayWaitVblankStart();
 
 	sceGuSwapBuffers();
+	FRAME_CRUMB("buffers swapped");
+	frameNo++;
 }
 
 void I_PSPVideoShutdown(void)

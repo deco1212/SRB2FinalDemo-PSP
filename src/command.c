@@ -36,6 +36,9 @@
 #include "g_game.h" // for player_names
 #include "d_netcmd.h"
 #include "hu_stuff.h"
+#ifdef PSP
+#include "psp/i_pspcrumb.h"
+#endif
 
 //========
 // protos.
@@ -422,6 +425,13 @@ static void COM_ExecuteString(char* text)
 	xcommand_t* cmd;
 	cmdalias_t* a;
 
+#ifdef PSP_CRUMBS
+	{ // log each command as it runs, to find the one that kills a PSP; see psp/i_pspcrumb.h
+		static int logged;
+		if(logged++ < 400)
+			PSP_CRUMB("command: %s", text);
+	}
+#endif
 	COM_TokenizeString(text);
 
 	// execute the command line

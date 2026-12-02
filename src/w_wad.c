@@ -46,6 +46,9 @@
 #ifndef NOMD5
 #include "md5.h"
 #endif
+#ifdef PSP
+#include "psp/i_pspcrumb.h"
+#endif
 
 #ifdef HWRENDER
 #include "hardware/hw_main.h"
@@ -61,6 +64,53 @@
 int numwadfiles; // number of active wadfiles
 wadfile_t* wadfiles[MAX_WADFILES]; // 0 to numwadfiles-1 are valid
 
+#if defined(PSP) && !defined(SDLIO)
+#define WAD_HANDLE_CACHE
+#endif
+
+#ifdef WAD_HANDLE_CACHE
+// ---- begin handle cache ----
+// A PSP refuses to open more than about a dozen files at once (the 14th open
+// fails), but the engine keeps all 13 data files open for the whole game.
+// Instead each wad's handle is closed again once it is loaded and reopened
+// when a lump is read from it. At most MAX_OPEN_WADS stay open; the least
+// recently used one is closed first. wadfile_t.handle is -1 while closed.
+#define MAX_OPEN_WADS 4
+
+static unsigned long wadlastuse[MAX_WADFILES];
+static unsigned long wadclock;
+
+static int W_GetHandle(int wadnum)
+{
+	wadfile_t* wf = wadfiles[wadnum];
+	int i, nopen = 0, oldest = -1;
+
+	wadlastuse[wadnum] = ++wadclock;
+	if(wf->handle != -1)
+		return wf->handle;
+
+	for(i = 0; i < numwadfiles; i++)
+	{
+		if(wadfiles[i]->handle == -1)
+			continue;
+		nopen++;
+		if(oldest == -1 || wadlastuse[i] < wadlastuse[oldest])
+			oldest = i;
+	}
+	if(nopen >= MAX_OPEN_WADS && oldest != -1)
+	{
+		close(wadfiles[oldest]->handle);
+		wadfiles[oldest]->handle = -1;
+	}
+
+	wf->handle = open(wf->filename, O_RDONLY|O_BINARY, 0666);
+	if(wf->handle == -1)
+		I_Error("Can't reopen %s", wf->filename);
+	return wf->handle;
+}
+// ---- end handle cache ----
+#endif
+
 // W_Shutdown
 // Closes all of the WAD files before quitting
 // If not done on a Mac then open wad files
@@ -73,6 +123,9 @@ void W_Shutdown(void)
 #ifdef SDLIO
 		SDL_RWclose(wadfiles[numwadfiles]->handle);
 #else
+#ifdef WAD_HANDLE_CACHE
+		if(wadfiles[numwadfiles]->handle != -1) // most are closed already, see W_GetHandle
+#endif
 		close(wadfiles[numwadfiles]->handle);
 #endif
 	}
@@ -134,6 +187,9 @@ int W_LoadWadFile(char *filename)
 
 	strncpy(filenamebuf, filename, MAX_WADPATH);
 	filename = filenamebuf;
+#ifdef PSP
+	PSP_CRUMB("W_LoadWadFile: %s: opening", filename); // breadcrumbs, see psp/i_pspcrumb.h
+#endif
 	// open wad file
 #ifdef SDLIO
 	if(!(handle = SDL_RWFromFile(filename, "rb")))
@@ -141,6 +197,9 @@ int W_LoadWadFile(char *filename)
 	if((handle = open(filename, O_RDONLY|O_BINARY, 0666)) == -1)
 #endif
 	{
+#ifdef PSP
+		PSP_CRUMB_ERRNO("W_LoadWadFile: the first open failed"); // see psp/i_pspcrumb.h
+#endif
 		nameonly(filename); // leave full path here
 		if(findfile(filename, NULL, true))
 		{
@@ -161,6 +220,9 @@ int W_LoadWadFile(char *filename)
 		}
 	}
 
+#ifdef PSP
+	PSP_CRUMB("W_LoadWadFile: %s: opened, handle %ld", filename, (long)handle);
+#endif
 	// detect dehacked file with the "soc" extension
 	if(!stricmp(&filename[strlen(filename) - 4], ".soc"))
 	{
@@ -211,6 +273,9 @@ int W_LoadWadFile(char *filename)
 			CONS_Printf("%s doesn't have IWAD or PWAD id\n", filename);
 			return -1;
 		}
+#ifdef PSP
+		PSP_CRUMB("W_LoadWadFile: %s: header read", filename);
+#endif
 		header.numlumps = LONG(header.numlumps);
 		header.infotableofs = LONG(header.infotableofs);
 
@@ -229,6 +294,9 @@ int W_LoadWadFile(char *filename)
 			return -1;
 		}
 
+#ifdef PSP
+		PSP_CRUMB("W_LoadWadFile: %s: directory read (%d bytes)", filename, length);
+#endif
 		numlumps = header.numlumps;
 
 		// fill in lumpinfo for this wad
@@ -266,7 +334,17 @@ int W_LoadWadFile(char *filename)
 	// generate md5sum
 	//
 #ifndef NOMD5
+#ifdef PSP
+	PSP_CRUMB("W_LoadWadFile: %s: checksum, opening a second handle", filenamebuf);
+#endif
 	fhandle = fopen(filenamebuf, "rb");
+#ifdef PSP
+	PSP_CRUMB("W_LoadWadFile: %s: second handle is %p", filenamebuf, (void *)fhandle);
+	if(!fhandle)
+	{
+		PSP_CRUMB_ERRNO("W_LoadWadFile: the second fopen failed");
+	}
+#endif
 	{
 		int t = I_GetTime();
 		md5_stream(fhandle, wadfile->md5sum);
@@ -275,6 +353,9 @@ int W_LoadWadFile(char *filename)
 				wadfile->filename, (float)(I_GetTime() - t)/TICRATE);
 	}
 	fclose(fhandle);
+#ifdef PSP
+	PSP_CRUMB("W_LoadWadFile: %s: checksum done", filenamebuf);
+#endif
 #endif
 
 	//
@@ -306,6 +387,12 @@ int W_LoadWadFile(char *filename)
 	// add the wadfile
 	//
 	wadfiles[numwadfiles++] = wadfile;
+#ifdef WAD_HANDLE_CACHE
+	// Keep the file closed until a lump is read from it (see W_GetHandle).
+	close(handle);
+	wadfile->handle = -1;
+	PSP_CRUMB("W_LoadWadFile: %s: loaded, file closed again", filenamebuf);
+#endif
 
 	CONS_Printf("Added file %s (%i lumps)\n", filename, numlumps);
 	W_LoadDehackedLumps(numwadfiles - 1);
@@ -496,7 +583,11 @@ int W_ReadLumpHeader(int lump, void* dest, int size)
 	if(!l->size)
 		return 0;
 
+#ifdef WAD_HANDLE_CACHE
+	handle = W_GetHandle(lump>>16);
+#else
 	handle = wadfiles[lump>>16]->handle;
+#endif
 
 	// zero size means read all the lump
 	if(!size || size>l->size)

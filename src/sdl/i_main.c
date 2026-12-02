@@ -62,6 +62,7 @@ int logstream = INVALID_HANDLE_VALUE;
 
 #ifdef PSP
 #include <pspkernel.h>
+#include "../psp/i_pspcrumb.h"
 // The extra RAM of 64 MB models is enabled by MEMSIZE=1 in PARAM.SFO (see the
 // EBOOT.PBP rule in the makefile), not by anything in the code.
 #endif
@@ -85,6 +86,11 @@ int main(int argc, char **argv)
 	const char* logdir = NULL;
 	myargc = argc;
 	myargv = argv; /// TODO pull out path to exe from this string
+#ifdef PSP
+	PSP_CRUMB("main: start"); // breadcrumb log for crash hunting, see psp/i_pspcrumb.h
+	PSP_CRUMB_MEM("main");
+	PSP_CRUMB_PROBE();
+#endif
 
 	logdir = D_Home();
 #ifdef LOGMESSAGES

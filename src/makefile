@@ -126,6 +126,11 @@ ifdef PSP_PROFILE
 # frame-time profiler, see psp/i_pspprof.h (./build.sh profile)
 M5 += -DPSP_PROFILE
 endif
+OBJS += $(OBJDIR)/i_pspcrumb.o
+ifdef PSP_CRUMBS
+# breadcrumb log for crashes on a real PSP, see psp/i_pspcrumb.h (./build.sh crumbs)
+M5 += -DPSP_CRUMBS
+endif
 
    LIBS += -L$(PSPDEV)/psp/lib -L$(PSPDEV)/psp/sdk/lib -lpspgum -lpspgu -lpspaudio -lpspctrl -lpspge -lpspdisplay -lpsphprm -lpspirkeyb -lvorbisfile -lvorbis -logg -lpsppower
 else
@@ -296,6 +301,9 @@ $(BIN)/EBOOT.PBP: $(BIN)/$(EXENAME)
 
 $(OBJDIR)/i_pspprof.o: psp/i_pspprof.c psp/i_pspprof.h
 	$(CC) $(CFLAGS) -c psp/i_pspprof.c -o $(OBJDIR)/i_pspprof.o
+
+$(OBJDIR)/i_pspcrumb.o: psp/i_pspcrumb.c psp/i_pspcrumb.h
+	$(CC) $(CFLAGS) -c psp/i_pspcrumb.c -o $(OBJDIR)/i_pspcrumb.o
 
 $(OBJDIR):
 	@mkdir -p $(OBJDIR)
@@ -487,9 +495,6 @@ $(OBJDIR)/i_pspinput.o: psp/i_pspinput.c psp/i_pspinput.h
 
 $(OBJDIR)/i_pspvideo.o: psp/i_pspvideo.c psp/i_pspvideo.h
 	$(CC) $(CFLAGS) -c psp/i_pspvideo.c -o $(OBJDIR)/i_pspvideo.o
-
-$(OBJDIR)/r_psp.o: hardware/r_psp/r_psp.c hardware/r_psp/r_psp.h
-	$(CC) $(CFLAGS) $(WFLAGS) -DHWRENDER -c hardware/r_psp/r_psp.c -o $(OBJDIR)/r_psp.o
 
 $(OBJDIR)/SRB2.res: win32/Srb2win.rc win32/afxres.h win32/resource.h
 	$(WINDRES) -i $< -O rc $(WINDRESFLAGS) --include-dir=win32 -o $@ -O coff

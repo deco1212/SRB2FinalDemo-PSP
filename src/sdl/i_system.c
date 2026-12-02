@@ -189,6 +189,9 @@ static char returnWadPath[256];
 #endif
 
 #include "../d_main.h"
+#ifdef PSP
+#include "../psp/i_pspcrumb.h"
+#endif
 
 /**	\brief	The JoyInfo_s struct
 
@@ -1679,6 +1682,15 @@ void I_Error (const char *error, ...)
 	va_end (argptr);
 
 	fflush( stderr );
+#endif
+#ifdef PSP_CRUMBS
+	{ // keep the message where it survives a PSP that dies afterwards, see psp/i_pspcrumb.h
+		char crumb[512];
+		va_start(argptr, error);
+		vsnprintf(crumb, sizeof(crumb), error, argptr);
+		va_end(argptr);
+		PSP_CRUMB("I_Error: %s", crumb);
+	}
 #endif
 	M_SaveConfig (NULL);   //save game config, cvars..
 	G_SaveGameData(); // Tails 12-08-2002

@@ -35,6 +35,9 @@
 #include "z_zone.h"
 #include "i_system.h"
 #include "d_main.h"
+#ifdef PSP
+#include "psp/i_pspcrumb.h"
+#endif
 
 #ifdef _WINDOWS
 #include "win32/win_main.h"
@@ -919,6 +922,10 @@ void CONS_Printf(const char* fmt, ...)
 	va_start(argptr, fmt);
 	vsprintf(txt, fmt, argptr);
 	va_end(argptr);
+
+#ifdef PSP
+	PSP_CRUMB_TEXT(txt); // startup progress for crash hunting, see psp/i_pspcrumb.h
+#endif
 
 	// echo console prints to log file
 #ifdef LOGMESSAGES

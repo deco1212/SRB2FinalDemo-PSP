@@ -49,6 +49,9 @@
 #endif
 
 #include "doomdef.h"
+#ifdef PSP
+#include "psp/i_pspcrumb.h"
+#endif
 #include "am_map.h"
 #include "console.h"
 #include "d_net.h"
@@ -1274,17 +1277,41 @@ void D_SRB2Main(void)
 	// do some dirty chatmacros strings initialisation
 	HU_HackChatmacros();
 	//--------------------------------------------------------- CONFIG.CFG
+#ifdef PSP
+	PSP_CRUMB("D_SRB2Main: running the config (M_FirstLoadConfig)"); // see psp/i_pspcrumb.h
+#endif
 	M_FirstLoadConfig(); // WARNING : this do a "COM_BufExecute()"
+#ifdef PSP
+	PSP_CRUMB("D_SRB2Main: config done");
+#endif
 
+#ifdef PSP
+	PSP_CRUMB("D_SRB2Main: loading gamedata.dat (G_LoadGameData)");
+#endif
 	if(!M_CheckParm("-resetdata"))
 		G_LoadGameData();
+#ifdef PSP
+	PSP_CRUMB("D_SRB2Main: gamedata.dat done");
+#endif
 
 #if defined(LINUX) || defined(SDL)
+#ifdef PSP
+	PSP_CRUMB("D_SRB2Main: VID_PrepareModeList");
+#endif
 	VID_PrepareModeList(); // Regenerate Modelist according to cv_fullscreen
+#ifdef PSP
+	PSP_CRUMB("D_SRB2Main: VID_PrepareModeList done");
+#endif
 #endif
 
 	// set user default mode or mode set at cmdline
+#ifdef PSP
+	PSP_CRUMB("D_SRB2Main: SCR_CheckDefaultMode");
+#endif
 	SCR_CheckDefaultMode();
+#ifdef PSP
+	PSP_CRUMB("D_SRB2Main: SCR_CheckDefaultMode done");
+#endif
 
 	wipegamestate = gamestate;
 

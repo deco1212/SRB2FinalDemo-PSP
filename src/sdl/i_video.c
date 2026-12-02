@@ -101,6 +101,7 @@
 #ifdef PSP
 #include <malloc.h> // memalign, for the 16-byte-aligned frame buffer the GE needs
 #include "../psp/i_pspvideo.h"
+#include "../psp/i_pspcrumb.h"
 #endif
 #ifdef HWRENDER
 #include "../hardware/hw_main.h"
@@ -1390,6 +1391,7 @@ void I_StartupGraphics(void)
 		vid.rowbytes = vid.width * vid.bpp;
 		vid.buffer = memalign(16, vid.width * vid.height * vid.bpp * NUMSCREENS);
 		if(!vid.buffer) CONS_Printf ("Not enough memory for video buffer\n");
+		PSP_CRUMB("I_StartupGraphics: frame buffer %p, %d bytes", (void *)vid.buffer, (int)(vid.width * vid.height * vid.bpp * NUMSCREENS));
 #else
 		SDL_SetMode(vid.width, vid.height, BitsPerPixel, surfaceFlagsW);
 		if(!vidSurface)
