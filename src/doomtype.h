@@ -27,6 +27,7 @@
 #include <string.h>
 #define stricmp strcasecmp
 #define strnicmp strncasecmp
+#define lstrlen(x) strlen(x)
 #endif
 
 #if defined(_WIN32) || (defined(_WIN32_WCE) && !defined(__GNUC__)) || defined (_WIN64)

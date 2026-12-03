@@ -746,6 +746,17 @@ static void I_UpdateStream(void *userdata, Uint8 *stream, int len)
 	if(Snd_Mutex) SDL_UnlockMutex(Snd_Mutex);
 }
 
+#if defined(PSP) && defined(PSP_PROFILE)
+#include "../psp/i_pspprof.h"
+// PSP frame-time profiler: how much CPU the sound-effect mixing takes.
+static void I_UpdateStreamTimed(void *userdata, Uint8 *stream, int len)
+{
+	PROF_BEGIN(PROF_SFXMIX);
+	I_UpdateStream(userdata, stream, len);
+	PROF_END(PROF_SFXMIX);
+}
+#endif
+
 void I_UpdateSoundParams(int handle, int vol, int sep, int pitch)
 {
 	// Would be using the handle to identify
@@ -863,7 +874,11 @@ void I_StartupSound(void)
 
 	audio.format = AUDIO_S16SYS;
 	audio.channels = 2;
+#if defined(PSP) && defined(PSP_PROFILE)
+	audio.callback = I_UpdateStreamTimed; // same, timed by the profiler
+#else
 	audio.callback = I_UpdateStream;
+#endif
 	audio.userdata = channels;
 
 	if(dedicated)

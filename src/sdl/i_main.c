@@ -90,6 +90,19 @@ int main(int argc, char **argv)
 	PSP_CRUMB("main: start"); // breadcrumb log for crash hunting, see psp/i_pspcrumb.h
 	PSP_CRUMB_MEM("main");
 	PSP_CRUMB_PROBE();
+	PSP_CRUMB_FPU("main, as started");
+	{
+		// Switch the FPU's exceptions off, as a PC runs. With them on, a float
+		// divide by zero (or 0/0) kills the program on a real PSP; PPSSPP does
+		// not emulate that. The hardware renderer's map polygon code (hw_bsp.c)
+		// divides by segment lengths that can be zero. Bits 7-11 of FCR31 are
+		// the enable bits, bits 2-6 the "it happened" flags (cleared too).
+		unsigned int fcr31;
+		__asm__ volatile("cfc1 %0, $31" : "=r"(fcr31));
+		fcr31 &= ~((0x1Fu << 7) | (0x1Fu << 2));
+		__asm__ volatile("ctc1 %0, $31" : : "r"(fcr31));
+	}
+	PSP_CRUMB_FPU("main, exceptions switched off");
 #endif
 
 	logdir = D_Home();

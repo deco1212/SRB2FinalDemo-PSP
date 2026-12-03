@@ -385,7 +385,11 @@ static void D_Display(void)
 #endif
 #ifdef HWRENDER
 				if(rendermode != render_soft)
+				{
+					PROF_BEGIN(PROF_RENDER); // PSP frame-time profiler, see psp/i_pspprof.h
 					HWR_RenderPlayerView(0, &players[displayplayer]);
+					PROF_END(PROF_RENDER);
+				}
 				else
 #endif
 				if(rendermode != render_none)

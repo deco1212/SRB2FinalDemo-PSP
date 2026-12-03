@@ -128,6 +128,9 @@ void HWR_SetPaletteColor(int palcolor);
 int HWR_GetTextureUsed(void);
 
 extern consvar_t cv_grcrappymlook;
+#ifdef PSP
+extern consvar_t cv_grdrawdist; // PSP draw distance, see hw_main.c
+#endif
 extern consvar_t cv_grdynamiclighting;
 extern consvar_t cv_grstaticlighting;
 extern consvar_t cv_grcoronas;

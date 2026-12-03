@@ -1131,6 +1131,9 @@ void R_RegisterEngineStuff(void)
 	CV_RegisterVar (&cv_grfovchange); // Tails
 	CV_RegisterVar (&cv_grfog);
 	CV_RegisterVar (&cv_grcrappymlook);
+#ifdef PSP
+	CV_RegisterVar (&cv_grdrawdist); // PSP draw distance, see hardware/hw_main.c
+#endif
 	CV_RegisterVar (&cv_voodoocompatibility);
 	CV_RegisterVar (&cv_grfogcolor);
 	CV_RegisterVar (&cv_grstaticlighting);

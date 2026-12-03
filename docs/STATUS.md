@@ -3,7 +3,68 @@
 A handoff, not a history: what works now, what is broken, what to do next.
 Rules are in `CLAUDE.md`. History is in `git log`. Update this file at the end of every session.
 
-Last updated: 2026-11-08.
+Last updated: 2026-12-03.
+
+## Session 2026-12-02/03 (claude.ai with repo access): hardware renderer on a real PSP
+All measured on the owner's PSP-3000 at 222 MHz with `profile.txt` (below).
+- **The GE hardware renderer runs GFZ1 on hardware** (`./build.sh hw`,
+  `./build.sh hwprofile`): `hardware/r_psp/r_psp.c` is a function-for-function
+  port of `r_opengl.c`; `src/psp/i_pspgl.c` replaces `sdl/ogl_sdl.c`. Textures
+  are swizzled, in malloc'd RAM: walls and flats as 8-bit `GU_PSM_T8` with a
+  CLUT (plain, and "keyed" with index 247 transparent), sprites/HUD as 16-bit
+  5551. A palette change only rebuilds the CLUTs and the 16-bit textures
+  (`PSPGL_PaletteChanged`). For this, `hw_main.c` no longer switches the
+  texture cache to `GR_RGBA` on PSP (it keeps the Glide formats P_8 / AP_88).
+  Polygons are batched into triangle
+  lists (one GE draw per run of polygons with the same state): no drawing
+  errors seen on hardware, driver CPU time about 3x lower; only ~30% fewer
+  draws than polygons, because walls change texture often.
+- Fixed on the way: `SDL_GL_SetAttribute` before SDL video init (crash);
+  1.09 draws `CONSBACK` as a hardware patch but loads it raw (`console.c` hook;
+  the driver also binds white for any `downloaded` value it does not own);
+  **FPU exceptions**: the PSP starts with overflow/divide-by-zero/invalid
+  enabled (FCR31 0x0e00) and `hw_bsp.c`'s T-join code does 0/0, which killed the
+  console; `sdl/i_main.c` switches them off at startup (PPSSPP does not emulate
+  them). HUD flicker: the driver drew into the shown buffer before the swap took
+  effect; it now waits for the vblank first if needed (`EnsureList`).
+- Speed work, each measured: `HWR_RenderPlane` used `double` (software-emulated
+  on the PSP) -> float, 3D time about halved; renderer files (`hw_*.o`,
+  `r_psp.o`) build with `-O2` and no `-ffloat-store` (gameplay files keep
+  `-Os -ffloat-store`; `PSPHWOPT` in `src/Makefile`), map time -25%; swizzled
+  textures, menu GPU time about 3x lower.
+- **Biggest cost found: digital music.** OGG decoding (libvorbis) on the main
+  CPU takes 50-70% of all CPU in a level (`otherthreads`); with "Toggle Digital
+  Music" off a level runs 15-35 fps. Plan (owner's call): do it last, by moving
+  music to the Media Engine (MP3/ATRAC3 hardware decoding). `snd_channels` does
+  nothing for cost: the mixer always loops over 32 (`NUM_CHANNELS`).
+- `gr_mlook "Full"` walks the BSP 3 times every frame; "Off" once. A proper fix
+  would widen the clipping for the pitch instead (see `NOCRAPPYMLOOK` in
+  `hw_main.c`).
+- 35 fps is the engine's ceiling: 1.09 only draws after a new tic (35/s).
+  More would need frame interpolation.
+- Profiler (`src/psp/i_pspprof.*`): on screen once a second and in
+  `profile.txt` next to `EBOOT.PBP`. Sections: logic, gametic, 3d, map,
+  sprites, driver, display, blit, gpuwait, vsync, sfxmix, idle; counts per
+  frame (polys, drawcalls, texture uploads, map passes); main-thread CPU share
+  vs other threads.
+- 1.09 bug found by the paletted textures: `HWR_GenerateTexture` fills sky
+  textures as 4 bytes per pixel whatever the format; with 1-byte textures it
+  wrote past the block and broke the zone (crash a few frames into GFZ1).
+  PSP hook in `hw_cache.c`.
+- Draw distance (new, PSP only): `gr_drawdist` (1024 ... 8192, Infinite),
+  menu Options > Video > 3D Card Options. Skips BSP branches whose bounding
+  box is beyond it. GFZ1 worst spot, music off: 1024 = 35 fps, 2048 = 25-35,
+  3072 = 17-23, 4096 = 12-17, Infinite = ~9. Map time grows ~40 us per
+  polygon; the GE never waits (gpuwait 0) and logic is ~6-12 ms per frame.
+  "walls" splits ~70% building (`HWR_StoreWallRange`) / 30% clipping.
+- Next (agreed with the owner): build wall and floor geometry once and reuse
+  it (caching), instead of rebuilding every visible polygon every frame.
+- The intro sends ~14000 small patches in one frame (2 MB of vertices as
+  triangle lists, more than the 1 MB display list; before, it wrote past the
+  list). The driver now runs the list and restarts it when nearly full
+  (`LIST_LIMIT`); runs on hardware.
+- Open: coronas, MD2, fog, PF_Decal, ReadRect not done; 16-bit
+  depth; aspect/camera not checked against the PC.
 
 ## Session 2026-11-08 (claude.ai with repo access): why the console shut off
 - Cause found, with a controlled experiment: the engine keeps all 13 data files

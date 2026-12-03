@@ -146,6 +146,8 @@ static char vidModeName[33][32]; // allow 33 different modes
 
 #ifdef __APPLE_CC__
 rendermode_t rendermode=render_opengl;
+#elif defined(PSP) && defined(HWRENDER)
+rendermode_t rendermode=render_opengl; // PSP: a hardware build uses the GE renderer, hardware/r_psp
 #else
 rendermode_t rendermode=render_soft;
 #endif
@@ -839,6 +841,16 @@ static void displayticrate()
 void I_FinishUpdate(void)
 {
 #ifdef PSP
+#ifdef HWRENDER
+	if (rendermode != render_soft) // hardware renderer: psp/i_pspgl.c
+	{
+		if (cv_ticrate.value)
+			displayticrate();
+		OglSdlFinishUpdate(cv_vidwait.value);
+		exposevideo = SDL_FALSE;
+		return;
+	}
+#endif
 	if (!screens[0])
 		return;
 	if (cv_ticrate.value)
@@ -1363,16 +1375,23 @@ void I_StartupGraphics(void)
 		// check gl renderer lib
 		if (HWD.pfnGetRenderVersion() != VERSION)
 			I_Error ("The version of the renderer doesn't match the version of the executable\nBe sure you have installed SRB2 properly.\n");
+#ifdef PSP
+		vid.width = realwidth = 480; // the PSP screen, see psp/i_pspgl.c
+		vid.height = realheight = 272;
+#else
 		vid.width = realwidth = 640; // hack to make voodoo cards work in 640x480
 		vid.height = realheight = 480;
+#endif
 		/*
 		 * We want at least 1 bit R, G, and B,
 		 * and at least 16 bpp. Why 1 bit? May be more?
 		 */
+#ifndef PSP // SDL's video is never started on PSP (see above): these would write through a NULL device
 		SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 1);
 		SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 1);
 		SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 1);
 		SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 16);
+#endif
 		if(!OglSdlSurface(vid.width, vid.height, (USE_FULLSCREEN)))
 			if(!OglSdlSurface(vid.width, vid.height, !(USE_FULLSCREEN)))
 				rendermode = render_soft;

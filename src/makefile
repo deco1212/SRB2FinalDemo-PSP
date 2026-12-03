@@ -475,6 +475,17 @@ $(OBJDIR)/%.o: %.c
 $(OBJDIR)/%.o: $(INTERFACE)/%.c
 	$(CC) $(CFLAGS) $(WFLAGS) -c $< -o $@
 
+ifdef PSP
+# The hardware renderer (hw_*.c and the GE driver) is float code. -ffloat-store,
+# kept from the 2005 x86 flags, makes every float go through memory, which the
+# PSP's FPU does not need, and -Os holds back loop optimisation. Renderer files
+# only: the game simulation keeps its flags. PSPHWOPT="-Os -ffloat-store"
+# builds the renderer the old way again, to compare.
+PSPHWOPT ?= -O2
+HWRENDER_OBJS = $(addprefix $(OBJDIR)/,hw_bsp.o hw_draw.o hw_light.o hw_main.o hw_md2.o hw_cache.o hw_trick.o r_psp.o)
+$(HWRENDER_OBJS): CFLAGS := $(filter-out -Os -ffloat-store,$(CFLAGS)) $(PSPHWOPT)
+endif
+
 $(OBJDIR)/%.o: hardware/%.c
 	$(CC) $(CFLAGS) $(WFLAGS) -c $< -o $@
 
@@ -492,6 +503,12 @@ $(OBJDIR)/i_stub.o: psp/i_stub.c
 
 $(OBJDIR)/i_pspinput.o: psp/i_pspinput.c psp/i_pspinput.h
 	$(CC) $(CFLAGS) -c psp/i_pspinput.c -o $(OBJDIR)/i_pspinput.o
+
+$(OBJDIR)/r_psp.o: hardware/r_psp/r_psp.c hardware/r_psp/r_psp.h
+	$(CC) $(CFLAGS) $(WFLAGS) -c hardware/r_psp/r_psp.c -o $(OBJDIR)/r_psp.o
+
+$(OBJDIR)/i_pspgl.o: psp/i_pspgl.c hardware/r_psp/r_psp.h psp/i_pspvideo.h
+	$(CC) $(CFLAGS) $(WFLAGS) -c psp/i_pspgl.c -o $(OBJDIR)/i_pspgl.o
 
 $(OBJDIR)/i_pspvideo.o: psp/i_pspvideo.c psp/i_pspvideo.h
 	$(CC) $(CFLAGS) -c psp/i_pspvideo.c -o $(OBJDIR)/i_pspvideo.o

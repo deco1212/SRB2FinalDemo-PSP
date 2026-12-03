@@ -46,6 +46,9 @@
 #include "i_tcp.h"
 #include "y_inter.h"
 #include "r_main.h"
+#ifdef PSP
+#include "psp/i_pspprof.h"
+#endif
 
 //
 // NETWORKING
@@ -2240,7 +2243,14 @@ void TryRunTics(tic_t realtics)
 			{
 				DEBFILE(va("============ Running tic %u (local %d)\n", gametic, localgametic));
 
+#ifdef PSP
+				PROF_BEGIN(PROF_GAMETIC); // PSP frame-time profiler, see psp/i_pspprof.h
+				PROF_COUNT(PROFC_GAMETICS, 1);
+#endif
 				G_Ticker();
+#ifdef PSP
+				PROF_END(PROF_GAMETIC);
+#endif
 				ExtraDataTicker();
 				gametic++;
 				// skip paused tic in a demo

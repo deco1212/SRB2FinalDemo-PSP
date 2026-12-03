@@ -528,6 +528,14 @@ static void HWR_GenerateTexture (int texnum, GlideTexture_t* grtex)
 
 	block = MakeBlock( &grtex->mipmap );
 
+#ifdef PSP
+	// 1.09 bug: the fill below writes 4 bytes per pixel (GR_RGBA, the OpenGL
+	// format). The PSP driver keeps textures in the 1-byte paletted format, so
+	// it wrote 4 times past the end of the block and broke the zone.
+	if (skyspecial && format2bpp[grtex->mipmap.grInfo.format] == 1)
+		memset(block, HWR_CHROMAKEY_EQUIVALENTCOLORINDEX, blocksize);
+	else
+#endif
 	if (skyspecial) //Hurdler: not efficient, but better than holes in the sky (and it's done only at level loading) 
 	{
 		int i, j;

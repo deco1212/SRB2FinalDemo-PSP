@@ -25,6 +25,9 @@
 #include "../i_system.h"
 #include "../m_argv.h"
 #include "../i_video.h"
+#ifdef PSP
+#include "../psp/i_pspcrumb.h" // breadcrumbs for real-hardware crashes
+#endif
 
 // --------------------------------------------------------------------------
 // This is global data for planes rendering
@@ -1002,10 +1005,21 @@ void HWR_CreatePlanePolygons (int bspnum)
 	rootpv++;
 
 	WalkBSPNode (bspnum, rootp, NULL,rootbbox);
+#ifdef PSP
+	PSP_CRUMB("HWR_CreatePlanePolygons: BSP walked, %d subsectors", addsubsector);
+	PSP_CRUMB_FPU("after WalkBSPNode");
+#endif
 
 	i=SolveTProblem ();
 	//CONS_Printf("%d point div a polygone line\n",i);
+#ifdef PSP
+	PSP_CRUMB("HWR_CreatePlanePolygons: T-joins done, %d polygons split", i);
+	PSP_CRUMB_FPU("after SolveTProblem");
+#endif
 	AjustSegs();
+#ifdef PSP
+	PSP_CRUMB("HWR_CreatePlanePolygons: segs adjusted");
+#endif
 
 	//debug debug..
 	//if (nobackpoly)

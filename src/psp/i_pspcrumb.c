@@ -173,4 +173,16 @@ void I_PSPCrumbHandleProbe(void)
 		I_PSPCrumb("handle probe: refused the next one after %d extra handles: errno %d (%s)",
 			n, e, strerror(e));
 }
+// The FPU control/status register (FCR31). Bits 7-11 switch FPU exceptions
+// on (FPU_ENABLE_POS in the SDK's pspfpu.h); bits 2-6 are flags that stay set
+// once an inexact/underflow/overflow/divide-by-zero/invalid operation happened
+// while its exception was off. Same bit order in both: I U O Z V.
+void I_PSPCrumbFPU(const char *where)
+{
+	unsigned int r;
+	__asm__ volatile("cfc1 %0, $31" : "=r"(r));
+	I_PSPCrumb("%s: FPU register 0x%08x: exceptions on 0x%02x, happened since last cleared 0x%02x (8 = divide by zero, 16 = invalid, e.g. 0/0)",
+		where, r, (r >> 7) & 0x1F, (r >> 2) & 0x1F);
+}
+
 #endif

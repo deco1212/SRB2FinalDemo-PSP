@@ -6976,6 +6976,9 @@ static menuitem_t OpenGLOptionsMenu[] =
 #ifdef _WINDOWS
 	{IT_STRING|IT_CVAR,         NULL, "Fullscreen",      &cv_fullscreen,       40},
 #endif
+#ifdef PSP // the PSP's draw distance, in Fullscreen's free row (hardware/hw_main.c)
+	{IT_STRING|IT_CVAR,         NULL, "Draw distance",   &cv_grdrawdist,       40},
+#endif
 	{IT_STRING|IT_CVAR|IT_CV_SLIDER,
 	                            NULL, "Translucent HUD", &cv_grtranslucenthud, 50},
 	{IT_SUBMENU|IT_WHITESTRING, NULL, "Lighting...",     &OGL_LightingDef,     70},

@@ -35,6 +35,14 @@
 #include "../r_splats.h"
 #include "../g_game.h"
 #include "../st_stuff.h"
+#ifdef PSP
+#include "../psp/i_pspprof.h" // frame-time profiler sections
+#define PSP_PROF_B(s) PROF_BEGIN(s)
+#define PSP_PROF_E(s) PROF_END(s)
+#else
+#define PSP_PROF_B(s)
+#define PSP_PROF_E(s)
+#endif
 
 #define ZCLIP_PLANE 4.0f
 #define R_FAKEFLOORS
@@ -250,7 +258,14 @@ static void HWR_RenderPlane(sector_t* sector, extrasubsector_t* xsub, fixed_t fi
 	int             nrPlaneVerts;   //verts original define of convex flat polygon
 	int             i;
 	float           flatxref,flatyref;
+#ifdef PSP
+	// The PSP's FPU only does single precision: as a double, every vertex of
+	// every floor and ceiling cost two software-emulated double divisions and
+	// more. float is exact for these power-of-two flat sizes.
+	float flatsize;
+#else
 	double flatsize;
+#endif
 	int flatflag;
 	int size;
 
@@ -827,6 +842,18 @@ static void HWR_SplitWall(sector_t* sector, wallVert3D *wallVerts, int texnum, F
 // Anything between means the wall segment has been clipped with solidsegs,
 //  reducing wall overdraw to a minimum
 //
+#if defined(PSP) && defined(PSP_PROFILE)
+// PSP frame-time profiler: "wallbuild" = building and drawing a visible wall
+// piece; the rest of "walls" is clipping against the solid segs.
+static void HWR_StoreWallRangeTimed(int startfrac, int endfrac);
+static void HWR_StoreWallRange(int startfrac, int endfrac)
+{
+	PROF_BEGIN(PROF_HWWALLBUILD);
+	HWR_StoreWallRangeTimed(startfrac, endfrac);
+	PROF_END(PROF_HWWALLBUILD);
+}
+#define HWR_StoreWallRange HWR_StoreWallRangeTimed
+#endif
 static void HWR_StoreWallRange (int startfrac, int endfrac)
 {
 	wallVert3D  wallVerts[4];
@@ -1311,6 +1338,9 @@ static void HWR_StoreWallRange (int startfrac, int endfrac)
 #endif
 //Hurdler: end of 3d-floors test
 }
+#if defined(PSP) && defined(PSP_PROFILE)
+#undef HWR_StoreWallRange
+#endif
 
 //Hurdler: just like in r_bsp.c
 #if 0
@@ -1959,8 +1989,10 @@ static void HWR_Subsector( int num )
 		{
 			if (sub->validcount != validcount)
 			{
+				PSP_PROF_B(PROF_HWPLANES);
 				HWR_GetFlat ( levelflats[gr_frontsector->floorpic].lumpnum  );
 				HWR_RenderPlane( gr_frontsector, &extrasubsectors[num], locFloorHeight, PF_Occlude, floorlightlevel, levelflats[gr_frontsector->floorpic].lumpnum, NULL);
+				PSP_PROF_E(PROF_HWPLANES);
 			}
 		}
 		else
@@ -1978,8 +2010,10 @@ static void HWR_Subsector( int num )
 		{
 			if (sub->validcount != validcount)
 			{
+				PSP_PROF_B(PROF_HWPLANES);
 				HWR_GetFlat ( levelflats[gr_frontsector->ceilingpic].lumpnum );
 				HWR_RenderPlane ( NULL, &extrasubsectors[num], locCeilingHeight, PF_Occlude, ceilinglightlevel, levelflats[gr_frontsector->ceilingpic].lumpnum,NULL);
+				PSP_PROF_E(PROF_HWPLANES);
 			}
 		}
 		else
@@ -2024,10 +2058,12 @@ static void HWR_Subsector( int num )
 				}
 				else
 				{
+					PSP_PROF_B(PROF_HWPLANES);
 					HWR_GetFlat ( levelflats[*rover->bottompic].lumpnum );
 					light = R_GetPlaneLight(gr_frontsector, *rover->bottomheight, dup_viewz < *rover->bottomheight ? true : false);
 					HWR_RenderPlane ( NULL, &extrasubsectors[num], *rover->bottomheight, PF_Occlude, *gr_frontsector->lightlist[light].lightlevel, levelflats[*rover->bottompic].lumpnum,
 					                  rover->master->frontsector);
+					PSP_PROF_E(PROF_HWPLANES);
 				}
 			}
 			if(*rover->topheight >= gr_frontsector->floorheight &&
@@ -2046,10 +2082,12 @@ static void HWR_Subsector( int num )
 				}
 				else
 				{
+					PSP_PROF_B(PROF_HWPLANES);
 					HWR_GetFlat ( levelflats[*rover->toppic].lumpnum );
 					light = R_GetPlaneLight(gr_frontsector, *rover->topheight, dup_viewz < *rover->topheight ? true : false);
 					HWR_RenderPlane ( NULL, &extrasubsectors[num], *rover->topheight, PF_Occlude, *gr_frontsector->lightlist[light].lightlevel, levelflats[*rover->toppic].lumpnum,
 					                  rover->master->frontsector);
+					PSP_PROF_E(PROF_HWPLANES);
 				}
 			}
 		}
@@ -2065,7 +2103,9 @@ static void HWR_Subsector( int num )
 	{
 		// draw sprites first , coz they are clipped to the solidsegs of
 		// subsectors more 'in front'
+		PSP_PROF_B(PROF_HWADDSPRITES);
 		HWR_AddSprites (gr_frontsector);
+		PSP_PROF_E(PROF_HWADDSPRITES);
 
 		//Hurdler: at this point validcount must be the same, but is not because
 		//         gr_frontsector doesn't point anymore to sub->sector due to
@@ -2077,7 +2117,9 @@ static void HWR_Subsector( int num )
 
 		while (count--)
 		{
+				PSP_PROF_B(PROF_HWWALLS);
 				HWR_AddLine (line);
+				PSP_PROF_E(PROF_HWWALLS);
 				line++;
 		}
 	}
@@ -2092,8 +2134,10 @@ static void HWR_Subsector( int num )
 		if (wh > gr_frontsector->floorheight &&
 			wh < gr_frontsector->ceilingheight )
 		{
+			PSP_PROF_B(PROF_HWPLANES);
 			HWR_GetFlat ( doomwaterflat );
 			HWR_RenderPlane(  gr_frontsector, &extrasubsectors[num], wh, PF_Translucent, gr_frontsector->lightlevel, doomwaterflat, NULL);
+			PSP_PROF_E(PROF_HWPLANES);
 		}
 	}
 	// -------------------- WATER IN DEV. TEST ------------------------
@@ -2131,6 +2175,44 @@ static boolean HWR_CheckHackBBox (fixed_t*   bb)
 // BP: big hack for a test in lighning ref:1249753487AB
 fixed_t *hwbbox;
 
+#ifdef PSP
+// PSP draw distance (not in 1.09): parts of the map whose bounding box is
+// farther from the viewer than gr_drawdist map units are skipped, together
+// with their sprites. 0 = no limit, as 1.09. The map code costs CPU time for
+// every wall and floor it builds, visible or tiny; on a 222 MHz PSP that is
+// what limits busy areas.
+static CV_PossibleValue_t grdrawdist_cons_t[] = {{1024, "1024"}, {1536, "1536"},
+	{2048, "2048"}, {3072, "3072"}, {4096, "4096"}, {6144, "6144"}, {8192, "8192"},
+	{0, "Infinite"}, {0, NULL}};
+consvar_t cv_grdrawdist = {"gr_drawdist", "Infinite", CV_SAVE, grdrawdist_cons_t, NULL, 0, NULL, NULL, 0, 0, NULL};
+
+// Is this bounding box beyond the draw distance? Measured from the viewer to
+// the nearest point of the box, on the map (x, y), like P_AproxDistance.
+static boolean HWR_BeyondDrawDist(const fixed_t *bbox)
+{
+	fixed_t dx, dy;
+	const fixed_t limit = cv_grdrawdist.value << FRACBITS;
+
+	if (!cv_grdrawdist.value)
+		return false;
+	if (dup_viewx < bbox[BOXLEFT])
+		dx = bbox[BOXLEFT] - dup_viewx;
+	else if (dup_viewx > bbox[BOXRIGHT])
+		dx = dup_viewx - bbox[BOXRIGHT];
+	else
+		dx = 0;
+	if (dup_viewy < bbox[BOXBOTTOM])
+		dy = bbox[BOXBOTTOM] - dup_viewy;
+	else if (dup_viewy > bbox[BOXTOP])
+		dy = dup_viewy - bbox[BOXTOP];
+	else
+		dy = 0;
+	if (dx > limit || dy > limit) // checked first: keeps P_AproxDistance from overflowing
+		return true;
+	return P_AproxDistance(dx, dy) > limit;
+}
+#endif
+
 static void HWR_RenderBSPNode (int bspnum)
 {
 	node_t*     bsp;
@@ -2162,9 +2244,15 @@ static void HWR_RenderBSPNode (int bspnum)
 	hwbbox=bsp->bbox[side];
 
 	// Recursively divide front space.
+#ifdef PSP
+	if (!HWR_BeyondDrawDist(bsp->bbox[side]))
+#endif
 	HWR_RenderBSPNode (bsp->children[side]);
 
 	// Possibly divide back space.
+#ifdef PSP
+	if (!HWR_BeyondDrawDist(bsp->bbox[side^1]))
+#endif
 	if (HWR_CheckBBox (bsp->bbox[side^1]))
 	{
 		// BP: big hack for a test in lighning ref:1249753487AB
@@ -3260,6 +3348,10 @@ void HWR_RenderPlayerView(int viewnumber, player_t* player)
 	HWD.pfnSetTransform(&atransform);
 
 	validcount++;
+#ifdef PSP
+	PROF_BEGIN(PROF_HWBSP);
+	PROF_COUNT(PROFC_BSPPASSES, 1);
+#endif
 	HWR_RenderBSPNode(numnodes-1);
 
 #ifndef NOCRAPPYMLOOK
@@ -3268,20 +3360,32 @@ void HWR_RenderPlayerView(int viewnumber, player_t* player)
 		dup_viewangle += ANG90;
 		HWR_ClearClipSegs();
 		HWR_RenderBSPNode(numnodes-1); //lefT
+#ifdef PSP
+		PROF_COUNT(PROFC_BSPPASSES, 1);
+#endif
 
 		dup_viewangle += ANG90;
 		if (cv_grcrappymlook.value == 2 && ((int)aimingangle>ANG45 || (int)aimingangle<-ANG45))
 		{
 			HWR_ClearClipSegs();
 			HWR_RenderBSPNode(numnodes-1); //back
+#ifdef PSP
+			PROF_COUNT(PROFC_BSPPASSES, 1);
+#endif
 		}
 
 		dup_viewangle += ANG90;
 		HWR_ClearClipSegs();
 		HWR_RenderBSPNode(numnodes-1); //right
+#ifdef PSP
+		PROF_COUNT(PROFC_BSPPASSES, 1);
+#endif
 
 		dup_viewangle += ANG90;
 	}
+#endif
+#ifdef PSP
+	PROF_END(PROF_HWBSP);
 #endif
 	if (numwalls && !cv_grtranswall.value) //Hurdler: render transparent walls after everything
 	{
@@ -3300,7 +3404,13 @@ void HWR_RenderPlayerView(int viewnumber, player_t* player)
 	HWR_DrawMD2S();
 	// Draw the sprites like it was done previously without T&L
 	HWD.pfnSetTransform(NULL);
+#ifdef PSP
+	PROF_BEGIN(PROF_HWSPRITES);
+#endif
 	HWR_DrawSprites ();
+#ifdef PSP
+	PROF_END(PROF_HWSPRITES);
+#endif
 
 #ifdef NEWCORONAS
 	//Hurdler: they must be drawn before translucent planes, what about gl fog?
@@ -3488,8 +3598,10 @@ void HWR_Startup ( void )
 
 	HWR_InitLight();
 
+#ifndef PSP // the PSP's GE driver takes the paletted formats (8-bit + CLUT), see hardware/r_psp
 	if( rendermode == render_opengl )
 		textureformat = patchformat = GR_RGBA;
+#endif
 
 	startupdone = 1;
 }

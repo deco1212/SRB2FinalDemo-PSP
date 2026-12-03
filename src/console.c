@@ -298,6 +298,14 @@ void CON_Init(void)
 	CON_InputInit();
 
 	// load console background pic
+#if defined(PSP) && defined(HWRENDER)
+	// 1.09 bug: hardware mode draws con_backpic as a hardware patch
+	// (V_DrawScaledPatch), so it must come from W_CachePatchName there; the
+	// raw lump made the PSP's GE driver read junk as a texture.
+	if(rendermode != render_soft)
+		con_backpic = (patch_t*)W_CachePatchName("CONSBACK",PU_STATIC);
+	else
+#endif
 	con_backpic = (patch_t*)W_CacheLumpName("CONSBACK",PU_STATIC);
 
 	// borders MUST be there

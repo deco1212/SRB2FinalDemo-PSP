@@ -61,6 +61,9 @@ void I_PSPVideoInit(void)
 {
 	void *drawBuffer = guGetStaticVramBuffer(BUF_WIDTH, SCR_HEIGHT, GU_PSM_5650);
 	void *dispBuffer = guGetStaticVramBuffer(BUF_WIDTH, SCR_HEIGHT, GU_PSM_5650);
+	// 16-bit depth buffer for the hardware renderer (hardware/r_psp); the
+	// software path never turns the depth test on, so it costs it only VRAM.
+	void *depthBuffer = guGetStaticVramBuffer(BUF_WIDTH, SCR_HEIGHT, GU_PSM_4444);
 
 	PSP_CRUMB("video init: VRAM draw buffer %p, display buffer %p, list %p, CLUT %p",
 		drawBuffer, dispBuffer, (void *)displayList, (void *)clut);
@@ -73,6 +76,8 @@ void I_PSPVideoInit(void)
 
 	sceGuDrawBuffer(GU_PSM_5650, drawBuffer, BUF_WIDTH);
 	sceGuDispBuffer(SCR_WIDTH, SCR_HEIGHT, dispBuffer, BUF_WIDTH);
+	sceGuDepthBuffer(depthBuffer, BUF_WIDTH);
+	sceGuDepthRange(65535, 0); // near = 65535, far = 0
 
 	sceGuOffset(2048 - (SCR_WIDTH / 2), 2048 - (SCR_HEIGHT / 2));
 	sceGuViewport(2048, 2048, SCR_WIDTH, SCR_HEIGHT);

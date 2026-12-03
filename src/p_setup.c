@@ -59,6 +59,9 @@
 #ifdef HWRENDER
 #include "hardware/hw_main.h"
 #include "hardware/hw_light.h"
+#ifdef PSP
+#include "psp/i_pspcrumb.h" // breadcrumbs for real-hardware crashes
+#endif
 #endif
 
 //
@@ -1885,6 +1888,9 @@ noscript:
 		// Correct missing sidedefs & deep water trick
 		HWR_CorrectSWTricks();
 		HWR_CreatePlanePolygons(numnodes - 1);
+#ifdef PSP
+		PSP_CRUMB("P_SetupLevel: hardware polygons made");
+#endif
 	}
 #endif
 
@@ -2020,8 +2026,17 @@ noscript:
 #ifdef HWRENDER // not win32 only 19990829 by Kin
 	if(rendermode != render_soft && rendermode != render_none)
 	{
+#ifdef PSP
+		PSP_CRUMB("P_SetupLevel: HWR_PrepLevelCache");
+#endif
 		HWR_PrepLevelCache(numtextures);
+#ifdef PSP
+		PSP_CRUMB("P_SetupLevel: HWR_CreateStaticLightmaps");
+#endif
 		HWR_CreateStaticLightmaps(numnodes - 1);
+#ifdef PSP
+		PSP_CRUMB("P_SetupLevel: hardware level setup done");
+#endif
 	}
 #endif
 
